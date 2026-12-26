@@ -9,7 +9,7 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 const mix = (a, b, f) => a + (b - a) * f;
 
-const READ_MS = 2800, FOUND_MS = 1500; // time to read the waiting screen, and the position once it is found
+const READ_MS = 2200, FOUND_MS = 1300; // time to read the waiting screen, and the position once it is found
 
 export const introWanted = () => root.classList.contains('intro');
 
@@ -25,7 +25,7 @@ let found = 0;
 export function introFound(text) {
   if (!introWanted() || found) return;
   found = performance.now();
-  $('intro-status').textContent = text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0'); // numbers stay with their unit
+  $('intro-status').textContent = text;
   $('intro').classList.add('found');
 }
 

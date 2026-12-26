@@ -53,6 +53,8 @@ h2 { font-size: 1.625rem; line-height: 1.2; font-weight: 600; letter-spacing: -.
 section p + p, section dl + p { margin-top: 12px; }
 a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 a:hover { color: var(--accent); }
+.textlink { padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: .875rem; opacity: .7; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; cursor: pointer; }
+.textlink:hover { opacity: 1; color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 [hidden] { display: none !important; }
 html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none; }
@@ -361,8 +363,7 @@ main, .views, .replay, #map .maplibregl-control-container { transition: opacity 
 .arrival-ship { display: block; width: 132px; margin: 0 0 22px -4px; transform-origin: 50% 90%; animation: cradle 3.2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
 @keyframes cradle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
 .arrival-title { margin: 4px 0 12px; font-size: clamp(2.25rem, 3.6vw, 3.25rem); line-height: 1.02; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
-.arrival-about { max-width: 25em; color: #b8cad2; }
-.arrival-status { display: flex; gap: 12px; align-items: baseline; min-height: 3em; margin-top: 22px; font-weight: 600; }
+.arrival-status { display: flex; gap: 12px; align-items: baseline; font-size: 1.125rem; font-weight: 600; }
 .arrival-status::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff8a5c; animation: beacon 1s ease-in-out infinite alternate; }
 .found .arrival-status::before { background: #62d9a5; animation: none; }
 @keyframes beacon { from { opacity: 1; transform: scale(1); } to { opacity: .35; transform: scale(.6); } }
@@ -373,8 +374,7 @@ main, .views, .replay, #map .maplibregl-control-container { transition: opacity 
 .arrival-globe .meridians { opacity: .4; }
 .arrival-globe .sweep { stroke: #ff8a5c; stroke-width: .7; stroke-linecap: round; }
 .arrival-globe.turning { animation: turn 2.4s linear infinite; }
-/* Short screens: no room for everything. */
-@media (max-height: 640px) and (max-width: 899px) { .arrival-ship { display: none; } }
+/* Phone on its side: no room for the outline. */
 @media (max-height: 480px) and (orientation: landscape) { .intro .arrival-globe { display: none; } }
 @keyframes turn { to { transform: rotate(360deg); } }
 .arrival-name { color: #ff8a5c; font-weight: 600; font-size: 1.1875rem; }
@@ -386,8 +386,8 @@ main, .views, .replay, #map .maplibregl-control-container { transition: opacity 
 @media (max-width: 860px) {
   .intro main { transform: translateY(60px); }
   .intro .arrival { left: 24px; right: 24px; width: auto; top: auto; bottom: 5svh; transform: none; }
+  .arrival-wait { position: absolute; left: 0; right: 0; bottom: 0; }
   .arrival-ship { width: 104px; margin-bottom: 12px; }
-  .arrival-status { margin-top: 14px; }
   body { display: flex; flex-direction: column; }
   .chart { order: -1; position: relative; height: 60vh; height: 60svh; min-height: 360px; }
   main { width: 100%; }

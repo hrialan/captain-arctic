@@ -785,7 +785,7 @@ async function refresh() {
   if (atEnd && !frame) slider.value = points.length - 1;
 
   renderNow(state.checked);
-  introFound(`${$('headline').textContent}. ${$('seen').textContent}`);
+  introFound($('headline').textContent);
   renderJourney();
   renderLight();
   renderLog();

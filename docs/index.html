@@ -42,7 +42,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=a1c4a06d">
+<link rel="stylesheet" href="style.css?v=7915e6d8">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=c9cd9216",
@@ -50,7 +50,7 @@
     "./js/forecast.js": "./js/forecast.js?v=73b6b9e8",
     "./js/geo.js": "./js/geo.js?v=5a8dd18b",
     "./js/i18n.js": "./js/i18n.js?v=3c8d2a11",
-    "./js/intro.js": "./js/intro.js?v=a78e2c4e",
+    "./js/intro.js": "./js/intro.js?v=3e7f7149",
     "./js/scene.js": "./js/scene.js?v=588101be",
     "./js/ship.js": "./js/ship.js?v=47be9903",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
@@ -60,22 +60,20 @@
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="modulepreload" href="vendor/maplibre-gl.mjs">
-<script type="module" src="js/app.js?v=46dc63f4"></script>
+<script type="module" src="js/app.js?v=6776a04e"></script>
 </head>
 <body>
 <noscript><p class="demo">Ce site a besoin de JavaScript. This site needs JavaScript.</p></noscript>
 <div id="intro" class="arrival" aria-hidden="true">
   <div class="arrival-wait">
     <svg class="arrival-ship" viewBox="-2 -50 74 53" aria-hidden="true"><path fill="#8fa3b8" d="M11 -11V-48H13.4Q16 -44 16.2 -38V-11zM21.6 -11V-48H24Q26.6 -44 26.8 -38V-11zM32.2 -11V-42.5H34.6Q37.2 -38.5 37.4 -32.5V-11zM42.8 -11V-48H45.2Q47.8 -44 48 -38V-11zM53.4 -11V-48H55.8Q58.4 -44 58.6 -38V-11z"/><path fill="#e8f0f3" d="M0 -7L3.5 1H65L70 -9.5L62 -8L60 -11.5H9L8 -7z"/><path fill="#4f7dff" d="M2.2 -2.2H66.6L65 1H3.5z"/><path fill="#ff6b3d" d="M34 -10h8v4h-8z"/></svg>
-    <p class="arrival-name">Captain Arctic</p>
-    <p class="arrival-title"><span lang="fr">Où est-il en ce moment ?</span><span lang="en">Where is it right now?</span></p>
-    <p class="arrival-about"><span lang="fr">Un voilier de 70 mètres à cinq ailes solaires, construit pour explorer l’Arctique.</span><span lang="en">A 70-metre sailing ship with five solar wings, built to explore the Arctic.</span></p>
+    <p class="arrival-title">Captain Arctic</p>
     <p class="arrival-status" id="intro-status"><span lang="fr">Recherche de sa position…</span><span lang="en">Looking for its position…</span></p>
   </div>
   <div class="arrival-go">
     <p class="arrival-name">Captain Arctic</p>
     <p class="arrival-miles"><b id="intro-miles">0</b> <span lang="fr">milles</span><span lang="en">nautical miles</span></p>
-    <p class="arrival-note"><span lang="fr">jusqu’à Tromsø, par la route la plus probable</span><span lang="en">to Tromsø, by the most likely route</span></p>
+    <p class="arrival-note"><span lang="fr">jusqu’à Tromsø</span><span lang="en">to Tromsø</span></p>
   </div>
 </div>
 <main>
@@ -157,7 +155,7 @@
     <p><span lang="fr">Tout est donné à titre purement informatif : les positions peuvent être en retard, incomplètes ou fausses, et une partie est estimée. Ne pas utiliser pour la navigation.</span><span lang="en">Everything here is for information only: positions may be late, incomplete or wrong, and some are estimates. Do not use it for navigation.</span></p>
     <p><span lang="fr">Une idée d’amélioration, une question, ou quelque chose qui gêne sur ce site ? Écrivez à</span><span lang="en">An idea, a question, or something on this site that bothers you? Write to</span> <a class="email" href="mailto:captain-arctic@hri.simplelogin.com">captain-arctic@hri.simplelogin.com</a>.</p>
     <p><span lang="fr">Le code est public :</span><span lang="en">The code is public:</span> <a href="https://github.com/hrialan/captain-arctic">GitHub, hrialan/captain-arctic</a></p>
-    <p><button id="relive" class="quiet" type="button"><span lang="fr">Revoir l’arrivée depuis l’espace</span><span lang="en">Watch the arrival from space again</span></button></p>
+    <p><button id="relive" class="textlink" type="button"><span lang="fr">Revoir l’arrivée depuis l’espace</span><span lang="en">Watch the arrival from space again</span></button></p>
   </section>
 
   <footer class="small">
