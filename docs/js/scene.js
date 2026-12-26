@@ -1,5 +1,5 @@
 // The ship in the light, sea and sky it is probably living right now.
-import { layer, svgEl } from './dom.js';
+import { layer, slidingLayer, svgEl } from './dom.js';
 import { drawShip } from './ship.js';
 import { fog, lightning, mood, precipitation, spindrift, spray, stormSky } from './weather-effects.js';
 
@@ -14,7 +14,7 @@ function wave(y, amplitude, length, className, { gloom, whitecaps }) {
   }
   const crest = `M${points.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}`;
   const body = `${crest}V${H + 40}H${-length * 2}z`;
-  const g = layer(`wave ${className}`, svgEl('path', { d: body, class: 'water' }));
+  const g = slidingLayer(`wave ${className}`, length, Math.floor(y - amplitude - 3), H + 2, svgEl('path', { d: body, class: 'water' }));
   if (gloom) g.append(svgEl('path', { d: body, class: 'murk', opacity: (gloom * 0.8).toFixed(2) }));
   g.append(svgEl('path', { d: crest, class: 'crest' }));
   if (whitecaps > 0.05) {
@@ -33,7 +33,6 @@ function wave(y, amplitude, length, className, { gloom, whitecaps }) {
     }
     g.append(svgEl('path', { d, class: 'whitecap', opacity: (0.3 + whitecaps * 0.5).toFixed(2) }));
   }
-  g.style.setProperty('--shift', length);
   return g;
 }
 
@@ -112,15 +111,14 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
       glitter[i % 3].append(svgEl('path', { d: `M${(sunX + (rnd() - 0.5) * 2 * spread).toFixed(0)} ${y.toFixed(0)}h${(5 + rnd() * 14).toFixed(0)}` }));
     }
   }
-  const foam = svgEl('g', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2) },
-    svgEl('path', { d: `M${SHIP_X + 288} ${SEA + 9}q14 -9 22 -1q9 -3 14 3q-18 5 -36 -2z` }),
-    svgEl('path', { d: `M${SHIP_X - 74} ${SEA + 11}q30 -5 88 -2q-20 6 -88 2z` }));
+  // The bow wave moves with the ship.
+  bob.append(svgEl('path', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2), d: `M${SHIP_X + 288} ${SEA + 9}q14 -9 22 -1q9 -3 14 3q-18 5 -36 -2z` }));
 
   const sea = { gloom: m.overcast, whitecaps: m.whitecaps };
   out.unshift(layer('sky', ...sky));
   out.push(wave(SEA - 3, swell * 0.45, 150, 'far', sea), bob);
   if (height > 2.8) out.push(spray(rnd, SHIP_X + 292, SEA + 4, Math.min(1, (height - 2) / 5)));
-  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, 210, 'mid', sea), layer('', foam, mirror), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
+  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, 210, 'mid', sea), layer('', mirror), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
   if (m.storm > 0.3) out.push(...spindrift(rnd, m, W, SEA));
   if (m.fog > 0.05) out.push(...fog(rnd, m, W, H, SEA));
   if (m.falling) out.push(...precipitation(rnd, m, W, H));

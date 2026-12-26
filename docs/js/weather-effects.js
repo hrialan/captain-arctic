@@ -1,5 +1,5 @@
 // Bad weather in the scene: storm clouds, rough sea, rain, snow, fog, lightning and spray.
-import { el, layer, svgEl } from './dom.js';
+import { el, layer, slidingLayer, svgEl } from './dom.js';
 
 const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const f = (v) => v.toFixed(1);
@@ -43,9 +43,7 @@ function bank(rnd, width, y, size, period, className) {
   }
   let d = `M0 -40V${y}`;
   for (let x = 0; x < width + period; x += period) for (const w of bumps) d += `a${f(w * 0.56)} ${f(w * 0.3)} 0 0 0 ${f(w)} 0`;
-  const g = layer(`bank ${className}`, svgEl('path', { d: `${d}V-40z`, fill: 'url(#bank)' }));
-  g.style.setProperty('--shift', period);
-  return g;
+  return slidingLayer(`bank ${className}`, period, 0, Math.ceil(y + size * 0.5), svgEl('path', { d: `${d}V-40z`, fill: 'url(#bank)' }));
 }
 
 export function stormSky(rnd, m, width, height) {
@@ -53,7 +51,7 @@ export function stormSky(rnd, m, width, height) {
   g.style.opacity = f(Math.min(1, m.overcast * 1.15));
   g.append(layer('', svgEl('rect', { width, height, fill: 'url(#storm)' })));
   const low = 26 + m.overcast * 40;
-  g.append(bank(rnd, width, low + 62, 190, 760, 'back'), bank(rnd, width, low + 34, 120, 640, 'back'), bank(rnd, width, low + 10, 84, 560, 'middle'), bank(rnd, width, low - 18, 58, 500, 'front'));
+  g.append(bank(rnd, width, low + 62, 190, 355, 'back'), bank(rnd, width, low + 34, 120, 340, 'back'), bank(rnd, width, low + 10, 84, 325, 'middle'), bank(rnd, width, low - 18, 58, 350, 'front'));
   return g;
 }
 
@@ -122,15 +120,13 @@ export function spray(rnd, x, y, power) {
 
 /** Foam torn from the crests by a gale, at three speeds. */
 export function spindrift(rnd, m, width, sea) {
-  const period = width + 200;
+  const period = 340;
   return ['slow', 'medium', 'fast'].map((speed) => {
     let d = '';
-    for (let i = 0; i < Math.round(m.storm * 5); i++) {
+    for (let i = 0; i < Math.round(m.storm * 3); i++) {
       const x = rnd() * period, y = f(sea - 22 + rnd() * 70), bend = `q${f(20 + rnd() * 20)} ${f(-3 + rnd() * 6)} ${f(45 + rnd() * 70)} 0`;
-      d += `M${f(x)} ${y}${bend}M${f(x + period)} ${y}${bend}`; // twice, for a loop without a seam
+      d += `M${f(x)} ${y}${bend}M${f(x + period)} ${y}${bend}M${f(x - period)} ${y}${bend}M${f(x + 2 * period)} ${y}${bend}`; // repeated, for a loop without a seam
     }
-    const g = layer(`spindrift ${speed}`, svgEl('path', { d }));
-    g.style.setProperty('--shift', period);
-    return g;
+    return slidingLayer(`spindrift ${speed}`, period, sea - 30, sea + 56, svgEl('path', { d }));
   });
 }
