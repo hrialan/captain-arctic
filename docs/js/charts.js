@@ -1,4 +1,5 @@
 import { date, el, nf, svgEl } from './dom.js';
+import { sunEvents } from './geo.js';
 import { tr } from './i18n.js';
 
 const W = 400, L = 26, R = 46;
@@ -105,12 +106,12 @@ export function sunChart(svg, curve, start) {
     svgEl('path', { d: area, class: 'sun-day', 'clip-path': 'url(#above)' }), svgEl('path', { d: area, class: 'sun-night', 'clip-path': 'url(#below)' }),
     svgEl('path', { d: path, class: 'sun-path' }), svgEl('path', { d: `M0 ${Y}H400`, class: 'horizon' }),
   ];
-  for (let i = 1; i < curve.length; i++) {
-    const up = curve[i - 1] < -0.8 && curve[i] >= -0.8;
-    if (!up && !(curve[i - 1] >= -0.8 && curve[i] < -0.8)) continue;
-    parts.push(svgEl('path', { d: `M${x(i)} ${Y - 4}V${Y + 4}`, class: 'horizon' }));
-    if (x(i) > 24 && x(i) < 376 && Math.abs(x(i) - 200) > 26) { // away from the edges and from the sun itself
-      parts.push(svgEl('text', { x: x(i), y: up ? Y + 17 : Y - 9, 'text-anchor': 'start', dx: up ? 4 : 6, class: 'sun-time' }, date(start + i * 600, { hour: '2-digit', minute: '2-digit' })));
+  for (const { at, t, up } of sunEvents(curve, start)) {
+    const X = +x(at).toFixed(1);
+    parts.push(svgEl('path', { d: `M${X} ${Y - 4}V${Y + 4}`, class: 'horizon' }));
+    if (X > 24 && Math.abs(X - 200) > 26) { // away from the edge and from the sun itself
+      const right = X > 356; // no room after the mark
+      parts.push(svgEl('text', { x: X, y: up ? Y + 17 : Y - 9, 'text-anchor': right ? 'end' : 'start', dx: right ? -4 : up ? 4 : 6, class: 'sun-time' }, date(t, { hour: '2-digit', minute: '2-digit' })));
     }
   }
   const now = curve[(curve.length - 1) / 2];

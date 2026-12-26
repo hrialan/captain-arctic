@@ -7,9 +7,30 @@
 <meta name="description" content="La position, la route et la météo de Captain Arctic, voilier solaire d’expédition polaire.">
 <meta property="og:title" content="Où est Captain Arctic ?">
 <meta property="og:description" content="La position, la route et la météo du voilier solaire d’expédition polaire.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://hrialan.github.io/captain-arctic/">
 <meta property="og:image" content="https://hrialan.github.io/captain-arctic/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Captain Arctic en mer, et sa route sur la carte">
+<link rel="canonical" href="https://hrialan.github.io/captain-arctic/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eef3f2">
+<script>
+  // The arrival from space plays once, or on demand with ?intro. The page always shows up, even if something fails.
+  (() => {
+    const query = new URLSearchParams(location.search), root = document.documentElement;
+    let seen = true;
+    try { seen = localStorage.getItem('arrived'); localStorage.setItem('arrived', 1); } catch { /* storage unavailable */ }
+    if ((seen && !query.has('intro')) || query.has('demo') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    history.replaceState(null, '', location.pathname); // reloading or sharing the page does not play it again
+    root.classList.add('intro');
+    document.querySelector('meta[name="theme-color"]').content = '#040a13';
+    if (query.has('intro')) root.dataset.arrival = 'asked';
+    // Too slow to load? Show the page instead of a black sky.
+    setTimeout(() => { if (!root.classList.contains('arriving')) root.classList.remove('intro'); }, query.has('intro') ? 25000 : 6000);
+  })();
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Captain Arctic">
@@ -18,14 +39,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=5ce70862">
+<link rel="stylesheet" href="style.css?v=1de10b18">
 <script type="importmap">
   { "imports": {
-    "./js/charts.js": "./js/charts.js?v=0ea14bc1",
+    "./js/charts.js": "./js/charts.js?v=c9cd9216",
     "./js/dom.js": "./js/dom.js?v=c70c5405",
     "./js/forecast.js": "./js/forecast.js?v=73b6b9e8",
-    "./js/geo.js": "./js/geo.js?v=fac18a09",
+    "./js/geo.js": "./js/geo.js?v=7ddada87",
     "./js/i18n.js": "./js/i18n.js?v=3c8d2a11",
+    "./js/intro.js": "./js/intro.js?v=87dd3522",
     "./js/scene.js": "./js/scene.js?v=62d3880c",
     "./js/ship.js": "./js/ship.js?v=47be9903",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
@@ -33,9 +55,17 @@
     "./js/wind.js": "./js/wind.js?v=193237ca"
   } }
 </script>
-<script type="module" src="js/app.js?v=96116ee0"></script>
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="modulepreload" href="vendor/maplibre-gl.mjs">
+<script type="module" src="js/app.js?v=9a80bdf2"></script>
 </head>
 <body>
+<noscript><p class="demo">Ce site a besoin de JavaScript. This site needs JavaScript.</p></noscript>
+<div id="intro" class="arrival" aria-hidden="true">
+  <p class="arrival-name">Captain Arctic</p>
+  <p class="arrival-miles"><b id="intro-miles">0</b> <span lang="fr">milles</span><span lang="en">nautical miles</span></p>
+  <p class="arrival-note"><span lang="fr">jusqu’à Tromsø, par la route la plus probable</span><span lang="en">to Tromsø, by the most likely route</span></p>
+</div>
 <main>
   <svg id="scene" class="scene needs-position" viewBox="0 0 480 320" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></svg>
   <p id="demo" class="demo" hidden><span lang="fr">Démonstration : ce n’est pas la météo réelle.</span><span lang="en">Demonstration: this is not the real weather.</span></p>
@@ -115,6 +145,7 @@
     <p><span lang="fr">Tout est donné à titre purement informatif : les positions peuvent être en retard, incomplètes ou fausses, et une partie est estimée. Ne pas utiliser pour la navigation.</span><span lang="en">Everything here is for information only: positions may be late, incomplete or wrong, and some are estimates. Do not use it for navigation.</span></p>
     <p><span lang="fr">Une idée d’amélioration, une question, ou quelque chose qui gêne sur ce site ? Écrivez à</span><span lang="en">An idea, a question, or something on this site that bothers you? Write to</span> <a class="email" href="mailto:captain-arctic@hri.simplelogin.com">captain-arctic@hri.simplelogin.com</a>.</p>
     <p><span lang="fr">Le code est public :</span><span lang="en">The code is public:</span> <a href="https://github.com/hrialan/captain-arctic">GitHub, hrialan/captain-arctic</a></p>
+    <p><button id="relive" class="quiet" type="button"><span lang="fr">Revoir l’arrivée depuis l’espace</span><span lang="en">Watch the arrival from space again</span></button></p>
   </section>
 
   <footer class="small">

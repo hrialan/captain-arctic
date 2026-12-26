@@ -30,18 +30,41 @@ export function sunAltitude(t, p) {
 
 export const lightAt = (alt) => (alt > -0.8 ? 'day' : alt > -12 ? 'twilight' : 'night');
 
-/** Polygon covering the side of the Earth where the sun is down. */
-export function nightPolygon(t) {
-  const s = subsolar(t);
-  const lat0 = Math.abs(s.lat) < 0.1 ? 0.1 : s.lat;
-  const pole = lat0 > 0 ? -90 : 90;
+/** Area of the Earth where the sun is lower than `altitude` degrees: a circle around the midnight point. */
+export function nightPolygon(t, altitude = 0) {
+  const s = subsolar(t), radius = (90 + altitude) * RAD;
+  const lat0 = -s.lat * RAD, lon0 = s.lon + 180;
   const ring = [];
-  for (let lon = -180; lon <= 180; lon += 2) {
-    ring.push([lon, Math.atan(-Math.cos((lon - s.lon) * RAD) / Math.tan(lat0 * RAD)) / RAD]);
+  for (let b = 0; b <= 360; b++) {
+    const sin = Math.sin(lat0) * Math.cos(radius) + Math.cos(lat0) * Math.sin(radius) * Math.cos(b * RAD);
+    let lon = lon0 + Math.atan2(Math.sin(b * RAD) * Math.sin(radius) * Math.cos(lat0), Math.cos(radius) - Math.sin(lat0) * sin) / RAD;
+    if (ring.length) lon -= 360 * Math.round((lon - ring.at(-1)[0]) / 360); // no jump at the date line
+    ring.push([lon, Math.asin(Math.max(-1, Math.min(1, sin))) / RAD]);
   }
-  for (let lon = 180; lon >= -180; lon -= 10) ring.push([lon, pole]);
+  // Around a pole the line goes all the way round the Earth: close it along the pole.
+  const first = ring[0][0], end = ring.at(-1)[0];
+  if (Math.abs(end - first) > 180) {
+    const pole = s.lat > 0 ? -90 : 90;
+    for (let k = 0; k <= 36; k++) ring.push([end + ((first - end) * k) / 36, pole]);
+  }
   ring.push(ring[0]);
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}
+
+/** Nested areas from sunset to full night: drawn over each other, they fade like a real twilight. */
+export const TWILIGHT_STEPS = 9;
+export const nightShade = (t) => ({ type: 'FeatureCollection', features: Array.from({ length: TWILIGHT_STEPS }, (_, i) => nightPolygon(t, i * -2)) });
+
+/** Sunrises and sunsets in a list of sun altitudes, one every 10 minutes: { at: position in the list, t, up }. */
+export function sunEvents(curve, start) {
+  const events = [];
+  for (let i = 1; i < curve.length; i++) {
+    const a = curve[i - 1] + 0.8, b = curve[i] + 0.8;
+    if (a < 0 === b < 0) continue;
+    const at = i - 1 + a / (a - b);
+    events.push({ at, t: start + at * 600, up: b >= 0 });
+  }
+  return events;
 }
 
 export function formatPosition({ lat, lon }) {

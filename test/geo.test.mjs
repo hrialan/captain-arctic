@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ago, compassShort, findPort, formatPosition, lightAt, nightPolygon, pointOfSail, subsolar, sunAltitude, voyageStart, windFrom } from '../docs/js/geo.js';
+import { ago, compassShort, findPort, formatPosition, lightAt, nightPolygon, pointOfSail, subsolar, sunAltitude, sunEvents, voyageStart, windFrom } from '../docs/js/geo.js';
 import { placeName, setLang } from '../docs/js/i18n.js';
 
 const t = (iso) => Date.parse(iso) / 1000;
@@ -19,6 +19,22 @@ test('night polygon: its edge has the sun on the horizon, and its pole is dark',
   const ring = nightPolygon(when).geometry.coordinates[0];
   for (const [lon, lat] of ring.slice(0, 180)) assert.ok(Math.abs(sunAltitude(when, { lat, lon })) < 0.01);
   assert.ok(ring.some(([, lat]) => lat === 90));
+});
+
+test('twilight: every ring follows the sun, in any season, without jumps', () => {
+  for (const iso of ['2026-12-26T20:00:00Z', '2027-03-20T12:00:00Z', '2027-06-21T03:00:00Z']) {
+    for (const altitude of [0, -6, -18]) {
+      const when = t(iso), ring = nightPolygon(when, altitude).geometry.coordinates[0];
+      for (const [lon, lat] of ring.slice(0, 361)) assert.ok(Math.abs(sunAltitude(when, { lat, lon }) - altitude) < 0.01);
+      assert.deepEqual(ring[0], ring.at(-1));
+    }
+  }
+});
+
+test('sunrise and sunset are read between two samples', () => {
+  const [set, rise] = sunEvents([1.2, 0.2, -1.8, -1.8, 0.2], 0);
+  assert.deepEqual([set.up, Math.round(set.t)], [false, 900]);
+  assert.deepEqual([rise.up, Math.round(rise.t)], [true, 2100]);
 });
 
 test('wording in English', () => {

@@ -5,11 +5,12 @@ import { sunChart, timeChart, windRose } from './charts.js';
 import { getLang, locale, placeName, setLang, tr } from './i18n.js';
 import { $, DAY_TIME, date, el, nf, svgEl } from './dom.js';
 import {
-  ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightPolygon,
-  pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom,
+  ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade, TWILIGHT_STEPS,
+  pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom, sunEvents,
 } from './geo.js';
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
+import { endIntro, globeZoom, introWanted, playIntro } from './intro.js';
 import { DEMOS } from './weather-effects.js';
 import { WindLayer } from './wind.js';
 
@@ -147,25 +148,24 @@ function renderJourney() {
 
 /* ---------- Light and scene ---------- */
 
+function paintBrowserBar() {
+  if (introWanted()) return; // the sky of the arrival is black
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+}
+
 function renderLight() {
   const p = here(), t = now();
   const altitude = sunAltitude(t, p);
   light = lightAt(altitude);
   document.documentElement.dataset.light = light;
-  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+  paintBrowserBar();
 
   const start = t - 12 * 3600;
   const curve = Array.from({ length: 145 }, (_, i) => sunAltitude(start + i * 600, p));
   const max = Math.max(...curve), min = Math.min(...curve);
-  const cross = (up) => {
-    for (let i = 72; i < 144; i++) {
-      if (up ? curve[i] < -0.8 && curve[i + 1] >= -0.8 : curve[i] >= -0.8 && curve[i + 1] < -0.8) return start + i * 600 + 300;
-    }
-    return null;
-  };
   const clock = (up) => {
-    const c = cross(up);
-    return c ? around(c) : tr('dans moins de 12 heures', 'within 12 hours');
+    const next = sunEvents(curve, start).find((e) => e.up === up && e.t > t);
+    return next ? around(next.t) : tr('dans moins de 12 heures', 'within 12 hours');
   };
   let text;
   if (min > -0.8) text = tr('Le soleil de minuit : il ne se couche pas.', 'Midnight sun: it never sets.');
@@ -371,12 +371,14 @@ const graticule = collection([
 
 const depthColor = (c) => ['match', ['get', 'd'], ...DEPTHS.flatMap((d, i) => [d, c.sea[i + 1]]), c.sea[0]];
 
+// Opacity of each step of the twilight, for the wanted darkness once they are all on top of each other.
+const shade = (c) => 1 - (1 - c.shade) ** (1 / TWILIGHT_STEPS);
+
 function paint() {
   const c = MAP_COLORS[light];
   document.documentElement.style.setProperty('--map-ink', c.ink);
   document.documentElement.style.setProperty('--map-halo', light === 'day' ? '#ffffff' : c.space);
   document.documentElement.style.setProperty('--map-route', c.route);
-  $('map').style.background = c.space;
   if (wind) wind.color = c.wind;
   if (!map?.getLayer('sea')) return;
   const set = (layer, property, value) => map.setPaintProperty(layer, property, value);
@@ -388,6 +390,7 @@ function paint() {
   set('parallels', 'line-color', c.ink);
   set('graticule', 'line-color', c.ink);
   set('night', 'fill-color', c.night);
+  set('night', 'fill-opacity', shade(c));
   for (const id of ['route', 'gaps', 'guess', 'ahead']) set(id, 'line-color', c.route);
 }
 
@@ -457,9 +460,10 @@ function createMap() {
     style: {
       version: 8,
       projection: { type: 'globe' },
+      sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 1.5, 0.75, 4, 0] },
       sources: {
         depth: source(collection([])), land: source('data/land-50m.json'), ice: source('data/ice.json'), parallels: source(parallelLines), graticule: source(graticule),
-        night: source(nightPolygon(now())), route: source(collection([])), guess: source(collection([])), ahead: source(collection([])),
+        night: { ...source(nightShade(now())), maxzoom: 4 }, route: source(collection([])), guess: source(collection([])), ahead: source(collection([])),
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': c.sea[0] } },
@@ -469,7 +473,9 @@ function createMap() {
         { id: 'ice', type: 'fill', source: 'ice', paint: { 'fill-color': c.ice } },
         { id: 'shore', type: 'line', source: 'land', paint: { 'line-color': c.shore, 'line-width': 0.8 } },
         { id: 'parallels', type: 'line', source: 'parallels', paint: { 'line-color': c.ink, 'line-width': 0.8, 'line-opacity': 0.35, 'line-dasharray': [6, 5] } },
-        { id: 'night', type: 'fill', source: 'night', paint: { 'fill-color': c.night, 'fill-opacity': c.shade, 'fill-antialias': false } },
+        { id: 'night', type: 'fill', source: 'night', paint: { 'fill-color': c.night, 'fill-opacity': shade(c), 'fill-antialias': false } },
+        { id: 'arrival-halo', type: 'line', source: 'ahead', layout: { visibility: 'none', 'line-cap': 'round' }, paint: { 'line-color': '#ff7a45', 'line-width': 11, 'line-blur': 9 } },
+        { id: 'arrival', type: 'line', source: 'ahead', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffb08c', 'line-width': 2.6 } },
         dashed('ahead', 'ahead', [0.8, 3], 2.2, 0.9),
         dashed('guess', 'guess', [1, 2], 2.5, 0.95),
         dashed('gaps', 'route', [3, 2], 2, 0.85, ['==', ['get', 'gap'], true]),
@@ -482,7 +488,7 @@ function createMap() {
 
   for (const [name, lat, lon, kind] of REGIONS) marker(label(() => placeName(name), `region ${kind}`)).setLngLat([lon, lat]).addTo(map);
   for (const [name, lat, lon] of PLACES) {
-    if (goal?.name !== name) marker(label(() => placeName(name), 'place'), { anchor: 'left', offset: [-3, 0] }).setLngLat([lon, lat]).addTo(map);
+    if (goal?.name !== name) marker(label(() => placeName(name), name === 'Tromsø' ? 'place finish' : 'place'), { anchor: 'left', offset: [-3, 0] }).setLngLat([lon, lat]).addTo(map);
   }
   if (goal) marker(label(() => placeName(goal.name), 'place goal'), { anchor: 'left', offset: [-5, 0] }).setLngLat(lngLat(goal)).addTo(map);
   for (const [lat, name] of parallels) {
@@ -500,17 +506,52 @@ function createMap() {
     map.getSource('land').setData('data/land-10m.json');
   };
   map.on('zoomend', detail);
-  map.once('load', () => {
+  map.on('moveend', hideCutLabels);
+  // On the whole globe, only the ports have room for their names.
+  const far = () => $('map').classList.toggle('far', map.getZoom() < 2.4);
+  map.on('zoom', far);
+  map.once('load', async () => {
     paint();
     updateMap();
-    getJson('data/depth.json').then((d) => {
+    const depth = getJson('data/depth.json').then((d) => {
       state.depth = d;
       map.getSource('depth').setData(d);
       renderNow(state.checked);
     }).catch(console.error);
+    if (introWanted()) {
+      await Promise.race([depth, new Promise((r) => { setTimeout(r, 1500); })]);
+      await arrive();
+    }
     startWind();
   });
   view('trip', false);
+}
+
+/** Plays the arrival from space, then leaves the map on the usual view. */
+async function arrive() {
+  const { last, guess } = state, j = journey(last);
+  view('trip', false);
+  const c = map.getCenter(), target = { center: [c.lng, c.lat], zoom: map.getZoom() };
+  const begin = j && j.along + (guess?.sailed ?? 0);
+  $('intro').classList.toggle('no-route', !j);
+  await playIntro(map, {
+    from: here(), miles: j ? j.total - begin : 0, target,
+    fade: (f) => {
+      for (const [id, opacity] of [['arrival-halo', 0.75], ['arrival', 1]]) {
+        map.setLayoutProperty(id, 'visibility', f ? 'visible' : 'none');
+        map.setPaintProperty(id, 'line-opacity', f * opacity, { validate: false });
+      }
+    },
+    draw: (f) => { if (j) map.getSource('ahead').setData(collection([line(chainBetween(begin, begin + (j.total - begin) * Math.max(f, 0.001)).map(lngLat))])); },
+  });
+  paintBrowserBar();
+}
+
+/** A name cut by the edge of the map looks like a mistake: hide it until there is room. */
+function hideCutLabels() {
+  const box = $('map').getBoundingClientRect(), names = [...$('map').querySelectorAll('.place, .region, .ghost-label')];
+  const cut = names.map((e) => { const r = e.getBoundingClientRect(); return r.left < box.left + 4 || r.right > box.right - 4; });
+  names.forEach((e, i) => e.classList.toggle('cut', cut[i]));
 }
 
 /** Redraws everything that depends on the position. Needs a loaded style. */
@@ -518,7 +559,7 @@ function updateMap() {
   if (!map?.getSource('ahead')) return;
   const { last, guess } = state;
   const j = journey(last);
-  map.getSource('night').setData(nightPolygon(now()));
+  map.getSource('night').setData(nightShade(now()));
   map.getSource('ahead').setData(collection(j ? [line(chainBetween(j.along + (guess?.sailed ?? 0), j.total).map(lngLat))] : []));
   showAt(+$('time').value);
 }
@@ -528,9 +569,8 @@ function view(name, animate = true) {
   for (const b of $('views').querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === name);
   const smooth = animate && !calm.matches;
   if (name === 'globe') {
-    const size = Math.min($('map').clientWidth, $('map').clientHeight);
-    const p = here();
-    map[smooth ? 'flyTo' : 'jumpTo']({ center: [p.lon - 12, Math.max(-35, Math.min(55, p.lat + 20))], zoom: Math.log2(size / 215) });
+    const p = here(), lat = Math.max(-35, Math.min(55, p.lat + 20));
+    map[smooth ? 'flyTo' : 'jumpTo']({ center: [p.lon - 12, lat], zoom: globeZoom(map, lat) });
     return;
   }
   const goal = findPort(voyage?.destination);
@@ -670,6 +710,11 @@ function setupInstall() {
   });
 }
 
+$('relive').addEventListener('click', () => {
+  scrollTo(0, 0);
+  location.search = '?intro';
+});
+
 /* ---------- Language ---------- */
 
 function showLanguage() {
@@ -750,6 +795,7 @@ async function refresh() {
     } catch (e) {
       console.error(e);
       map = null;
+      endIntro();
       $('map').textContent = tr('La carte ne peut pas s’afficher sur ce navigateur.', 'The map cannot be displayed in this browser.');
     }
   } else if (!frame) {
@@ -761,6 +807,7 @@ async function refresh() {
 
 const update = () => refresh().catch((e) => {
   console.error(e);
+  if (!map) endIntro();
   if (state.points.length) return; // keep showing the last good data
   $('headline').textContent = tr('Position indisponible', 'Position unavailable');
   $('seen').textContent = tr('Les données ne répondent pas. Merci de réessayer dans quelques minutes.', 'The data is not responding. Please try again in a few minutes.');
