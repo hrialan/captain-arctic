@@ -7,7 +7,7 @@ A live tracker for [Captain Arctic](https://selar.cc/pages/the-ship), a 70-metre
 ![The tracker: the ship on the left, its route in the Indian Ocean on the right](.github/images/desktop.jpg)
 
 > [!NOTE]
-> This is a personal, non-commercial project made out of passion for the ship. It has no official link with SELAR. Positions may be late, incomplete or wrong: do not use them for navigation.
+> This is a personal, non-commercial project born from a passion for computing and an interest in the ship. It has no official link with SELAR. Positions may be late, incomplete or wrong: do not use them for navigation.
 
 ## What it shows
 
