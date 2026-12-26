@@ -39,25 +39,25 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=1de10b18">
+<link rel="stylesheet" href="style.css?v=2e8ac0a9">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=c9cd9216",
-    "./js/dom.js": "./js/dom.js?v=c70c5405",
+    "./js/dom.js": "./js/dom.js?v=7ba48bf9",
     "./js/forecast.js": "./js/forecast.js?v=73b6b9e8",
     "./js/geo.js": "./js/geo.js?v=7ddada87",
     "./js/i18n.js": "./js/i18n.js?v=3c8d2a11",
-    "./js/intro.js": "./js/intro.js?v=87dd3522",
-    "./js/scene.js": "./js/scene.js?v=62d3880c",
+    "./js/intro.js": "./js/intro.js?v=bb519379",
+    "./js/scene.js": "./js/scene.js?v=ddb40b7c",
     "./js/ship.js": "./js/ship.js?v=47be9903",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
-    "./js/weather-effects.js": "./js/weather-effects.js?v=52e37858",
-    "./js/wind.js": "./js/wind.js?v=193237ca"
+    "./js/weather-effects.js": "./js/weather-effects.js?v=1eaec959",
+    "./js/wind.js": "./js/wind.js?v=54644673"
   } }
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="modulepreload" href="vendor/maplibre-gl.mjs">
-<script type="module" src="js/app.js?v=9a80bdf2"></script>
+<script type="module" src="js/app.js?v=222c9dc6"></script>
 </head>
 <body>
 <noscript><p class="demo">Ce site a besoin de JavaScript. This site needs JavaScript.</p></noscript>
@@ -67,7 +67,7 @@
   <p class="arrival-note"><span lang="fr">jusqu’à Tromsø, par la route la plus probable</span><span lang="en">to Tromsø, by the most likely route</span></p>
 </div>
 <main>
-  <svg id="scene" class="scene needs-position" viewBox="0 0 480 320" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></svg>
+  <div id="scene" class="scene needs-position" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></div>
   <p id="demo" class="demo" hidden><span lang="fr">Démonstration : ce n’est pas la météo réelle.</span><span lang="en">Demonstration: this is not the real weather.</span></p>
 
   <section class="now" aria-live="polite">

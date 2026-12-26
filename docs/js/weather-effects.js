@@ -1,5 +1,5 @@
 // Bad weather in the scene: storm clouds, rough sea, rain, snow, fog, lightning and spray.
-import { svgEl } from './dom.js';
+import { el, layer, svgEl } from './dom.js';
 
 const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 const f = (v) => v.toFixed(1);
@@ -41,16 +41,17 @@ function bank(rnd, width, y, size, period, className) {
     bumps.push(w < size * 0.4 && bumps.length ? (bumps.pop() + w) : w);
     left -= w;
   }
-  let d = `M${-period} -40V${y}`;
-  for (let x = -period; x < width + period; x += period) for (const w of bumps) d += `a${f(w * 0.56)} ${f(w * 0.3)} 0 0 0 ${f(w)} 0`;
-  const g = svgEl('g', { class: `bank ${className}` }, svgEl('path', { d: `${d}V-40z`, fill: 'url(#bank)' }));
-  g.style.setProperty('--shift', `${period}px`);
+  let d = `M0 -40V${y}`;
+  for (let x = 0; x < width + period; x += period) for (const w of bumps) d += `a${f(w * 0.56)} ${f(w * 0.3)} 0 0 0 ${f(w)} 0`;
+  const g = layer(`bank ${className}`, svgEl('path', { d: `${d}V-40z`, fill: 'url(#bank)' }));
+  g.style.setProperty('--shift', period);
   return g;
 }
 
 export function stormSky(rnd, m, width, height) {
-  const g = svgEl('g', { class: 'storm-sky', opacity: f(Math.min(1, m.overcast * 1.15)) });
-  g.append(svgEl('rect', { width, height, fill: 'url(#storm)' }));
+  const g = el('div', null, 'layer');
+  g.style.opacity = f(Math.min(1, m.overcast * 1.15));
+  g.append(layer('', svgEl('rect', { width, height, fill: 'url(#storm)' })));
   const low = 26 + m.overcast * 40;
   g.append(bank(rnd, width, low + 62, 190, 760, 'back'), bank(rnd, width, low + 34, 120, 640, 'back'), bank(rnd, width, low + 10, 84, 560, 'middle'), bank(rnd, width, low - 18, 58, 500, 'front'));
   return g;
@@ -72,15 +73,15 @@ function bolt(rnd, x, bottom) {
 }
 
 export function lightning(rnd, width, sea) {
-  return [[width * 0.86, 'first'], [width * 0.09, 'second']].map(([x, className]) => svgEl('g', { class: `lightning ${className}` },
+  return [[width * 0.86, 'first'], [width * 0.09, 'second']].map(([x, className]) => layer(`lightning ${className}`,
     svgEl('rect', { width, height: sea + 12, class: 'flash' }), svgEl('circle', { cx: x, cy: 70, r: 190, fill: 'url(#flash-glow)' }), ...bolt(rnd, x, sea)));
 }
 
 /** Rain or snow in three depths. Each layer is drawn twice, one height apart, so that its loop has no seam. */
 export function precipitation(rnd, m, width, height) {
   const dx = -m.slant * (m.snow ? 1.3 : 0.75) * height; // the ship moves right, the weather blows left
-  return [[0.6, 0.35, 1.5], [1, 0.6, 1], [1.7, 0.85, 0.68]].map(([size, opacity, pace], layer) => {
-    const count = Math.round((m.snow ? 130 : 95) * (0.2 + m.falling) * [1.3, 0.8, 0.3][layer] * (1 - dx / width)); // as dense whatever the slant
+  return [[0.6, 0.35, 1.5], [1, 0.6, 1], [1.7, 0.85, 0.68]].map(([size, opacity, pace], depth) => {
+    const count = Math.round((m.snow ? 130 : 95) * (0.2 + m.falling) * [1.3, 0.8, 0.3][depth] * (1 - dx / width)); // as dense whatever the slant
     let d = '';
     for (let i = 0; i < count; i++) {
       const x = rnd() * (width - dx + 40) - 20, y = rnd() * height;
@@ -89,27 +90,24 @@ export function precipitation(rnd, m, width, height) {
         d += m.snow ? `M${f(cx)} ${f(cy)}l${f((dx / height) * m.slant * 2.5)} ${f(m.slant * 2.5)}` : `M${f(cx)} ${f(cy)}l${f((dx / height) * length)} ${f(length)}`;
       }
     }
-    const p = svgEl('path', { d, class: m.snow ? 'snow' : 'rain', 'stroke-width': f(size * (m.snow ? 2.3 : 0.8)), 'stroke-opacity': opacity });
-    p.style.setProperty('--dx', `${f(dx)}px`);
+    const p = layer(m.snow ? 'snow' : 'rain', svgEl('path', { d, 'stroke-width': f(size * (m.snow ? 2.3 : 0.8)), 'stroke-opacity': opacity }));
+    p.style.setProperty('--dx', f(dx));
     p.style.animationDuration = `${(m.snow ? 7 - m.slant * 3 : 0.95 - m.falling * 0.2) * pace}s`;
     return p;
   });
 }
 
 export function fog(rnd, m, width, height, sea) {
-  const g = svgEl('g', { class: 'fog' }, svgEl('rect', { width, height, class: 'veil', opacity: f(m.fog * 0.45) }));
+  const sheets = [0, 1, 2].map(() => layer('mist'));
   for (let i = 0; i < 7; i++) {
-    const e = svgEl('ellipse', { cx: f(rnd() * width), cy: f(sea - 95 + i * 23), rx: f(170 + rnd() * 120), ry: f(20 + rnd() * 20), fill: 'url(#mist)', opacity: f(m.fog * 0.85) });
-    e.style.animationDuration = `${f(22 + rnd() * 20)}s`;
-    e.style.animationDelay = `${f(-rnd() * 40)}s`;
-    g.append(e);
+    sheets[i % 3].append(svgEl('ellipse', { cx: f(rnd() * width), cy: f(sea - 95 + i * 23), rx: f(170 + rnd() * 120), ry: f(20 + rnd() * 20), fill: 'url(#mist)', opacity: f(m.fog * 0.85) }));
   }
-  return g;
+  return [layer('', svgEl('rect', { width, height, class: 'veil', opacity: f(m.fog * 0.45) })), ...sheets];
 }
 
 /** Water thrown up when the bow falls into a wave. */
 export function spray(rnd, x, y, power) {
-  const g = svgEl('g', { class: 'spray', transform: `translate(${x} ${y})` });
+  const g = svgEl('g', { transform: `translate(${x} ${y})` });
   for (let i = 0; i < Math.round(40 + power * 110); i++) {
     const angle = (0.06 + rnd() * 0.8) * Math.PI, speed = (18 + rnd() * 62) * (0.45 + power * 0.75);
     const drop = svgEl('circle', { r: f(0.4 + rnd() * rnd() * rnd() * 4.6) });
@@ -119,17 +117,20 @@ export function spray(rnd, x, y, power) {
     drop.style.animationDelay = `${f(rnd() * 0.35)}s`;
     g.append(drop);
   }
-  return g;
+  return layer('spray', g);
 }
 
-/** Foam torn from the crests by a gale. */
+/** Foam torn from the crests by a gale, at three speeds. */
 export function spindrift(rnd, m, width, sea) {
-  const g = svgEl('g', { class: 'spindrift' });
-  for (let i = 0; i < Math.round(m.storm * 22); i++) {
-    const e = svgEl('path', { d: `M${width + 20} ${f(sea - 22 + rnd() * 70)}q${f(20 + rnd() * 20)} ${f(-3 + rnd() * 6)} ${f(45 + rnd() * 70)} 0` });
-    e.style.animationDuration = `${f(1 + rnd() * 1.1)}s`;
-    e.style.animationDelay = `${f(-rnd() * 3)}s`;
-    g.append(e);
-  }
-  return g;
+  const period = width + 200;
+  return ['slow', 'medium', 'fast'].map((speed) => {
+    let d = '';
+    for (let i = 0; i < Math.round(m.storm * 5); i++) {
+      const x = rnd() * period, y = f(sea - 22 + rnd() * 70), bend = `q${f(20 + rnd() * 20)} ${f(-3 + rnd() * 6)} ${f(45 + rnd() * 70)} 0`;
+      d += `M${f(x)} ${y}${bend}M${f(x + period)} ${y}${bend}`; // twice, for a loop without a seam
+    }
+    const g = layer(`spindrift ${speed}`, svgEl('path', { d }));
+    g.style.setProperty('--shift', period);
+    return g;
+  });
 }

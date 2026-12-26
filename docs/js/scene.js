@@ -1,5 +1,5 @@
 // The ship in the light, sea and sky it is probably living right now.
-import { svgEl } from './dom.js';
+import { layer, svgEl } from './dom.js';
 import { drawShip } from './ship.js';
 import { fog, lightning, mood, precipitation, spindrift, spray, stormSky } from './weather-effects.js';
 
@@ -8,13 +8,13 @@ const W = 480, H = 320, SEA = 252, SCALE = 4.55, SHIP_X = 80;
 /** Rolling wave. Crests get sharper as they grow, like real ones, and break when the wind is strong. */
 function wave(y, amplitude, length, className, { gloom, whitecaps }) {
   const steep = Math.min(0.75, (amplitude / length) * 7), N = 28, points = [];
-  for (let i = -N * 2; i <= Math.ceil(W / length + 2) * N; i++) {
+  for (let i = -N; i <= Math.ceil(W / length + 2) * N; i++) {
     const a = (i / N) * 2 * Math.PI;
     points.push([(i / N) * length - (steep * length * Math.sin(a)) / (2 * Math.PI), y - amplitude * Math.cos(a)]);
   }
   const crest = `M${points.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}`;
-  const body = `${crest}V${H + 40}H${-length * 3}z`;
-  const g = svgEl('g', { class: `wave ${className}` }, svgEl('path', { d: body, class: 'water' }));
+  const body = `${crest}V${H + 40}H${-length * 2}z`;
+  const g = layer(`wave ${className}`, svgEl('path', { d: body, class: 'water' }));
   if (gloom) g.append(svgEl('path', { d: body, class: 'murk', opacity: (gloom * 0.8).toFixed(2) }));
   g.append(svgEl('path', { d: crest, class: 'crest' }));
   if (whitecaps > 0.05) {
@@ -33,7 +33,7 @@ function wave(y, amplitude, length, className, { gloom, whitecaps }) {
     }
     g.append(svgEl('path', { d, class: 'whitecap', opacity: (0.3 + whitecaps * 0.5).toFixed(2) }));
   }
-  g.style.setProperty('--shift', `${length}px`);
+  g.style.setProperty('--shift', length);
   return g;
 }
 
@@ -41,10 +41,10 @@ function wave(y, amplitude, length, className, { gloom, whitecaps }) {
 const seeded = (n) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 
 /** weather: { clouds: 0-100, code, wave: m, wind and gust: knots } or null while it loads. */
-export function drawScene(svg, { altitude, rising, weather, aurora }) {
+export function drawScene(box, { altitude, rising, weather, aurora }) {
   const rnd = seeded(42), m = mood(weather ?? {});
   const clear = 1 - Math.min(1, m.overcast * 1.1); // how much of the sky shows through
-  svg.classList.toggle('gloomy', m.overcast > 0.6 || m.fog > 0.6);
+  box.classList.toggle('gloomy', m.overcast > 0.6 || m.fog > 0.6);
   const defs = svgEl('defs', {},
     svgEl('linearGradient', { id: 'sky', x1: 0, y1: 0, x2: 0, y2: 1 },
       svgEl('stop', { offset: 0, class: 'sky-top' }), svgEl('stop', { offset: 1, class: 'sky-low' })),
@@ -64,23 +64,24 @@ export function drawScene(svg, { altitude, rising, weather, aurora }) {
   defs.append(gradient('storm', 'storm-top', 'storm-low'), gradient('bank', 'bank-top', 'bank-low'),
     svgEl('radialGradient', { id: 'mist' }, svgEl('stop', { offset: 0, class: 'mist-in' }), svgEl('stop', { offset: 1, class: 'mist-out' })),
     svgEl('radialGradient', { id: 'flash-glow' }, svgEl('stop', { offset: 0, 'stop-color': '#f3f1ff', 'stop-opacity': 0.9 }), svgEl('stop', { offset: 1, 'stop-color': '#c9d2ff', 'stop-opacity': 0 })));
-  const out = [defs, svgEl('rect', { width: W, height: SEA + 10, fill: 'url(#sky)' })];
+  const sky = [defs, svgEl('rect', { width: W, height: SEA + 10, fill: 'url(#sky)' })];
 
   if (altitude < -6) {
     const stars = svgEl('g', { class: 'stars', opacity: clear.toFixed(2) });
     for (let i = 0; i < 70; i++) stars.append(svgEl('circle', { cx: (rnd() * W).toFixed(1), cy: (rnd() * SEA * 0.85).toFixed(1), r: (0.4 + rnd() * 0.9).toFixed(2), opacity: (0.35 + rnd() * 0.65).toFixed(2) }));
-    out.push(stars);
+    sky.push(stars);
   }
+  const out = [];
   if (aurora) {
-    out.push(svgEl('path', { class: 'aurora', fill: 'url(#aurora)', d: 'M-20 60C80 20 150 90 250 50S420 20 500 60V150C420 110 340 160 250 135S90 170 -20 130z' }));
+    out.push(layer('aurora', svgEl('path', { fill: 'url(#aurora)', d: 'M-20 60C80 20 150 90 250 50S420 20 500 60V150C420 110 340 160 250 135S90 170 -20 130z' })));
   }
   // The sun climbs on the left when rising and sinks on the right when setting.
   const sunUp = altitude > -8;
   const sunX = rising ? 46 : 436;
   if (sunUp) {
     const y = SEA - Math.max(-12, Math.min(altitude, 62)) * 3.3;
-    out.push(svgEl('circle', { cx: sunX, cy: y, r: 130, fill: 'url(#glow)', opacity: (0.25 + clear * 0.75).toFixed(2) }));
-    if (altitude > -2) out.push(svgEl('circle', { cx: sunX, cy: y, r: 13, class: 'sun', opacity: clear.toFixed(2) }));
+    sky.push(svgEl('circle', { cx: sunX, cy: y, r: 130, fill: 'url(#glow)', opacity: (0.25 + clear * 0.75).toFixed(2) }));
+    if (altitude > -2) sky.push(svgEl('circle', { cx: sunX, cy: y, r: 13, class: 'sun', opacity: clear.toFixed(2) }));
   }
   if (weather) {
     const clouds = svgEl('g', { class: 'clouds', filter: 'url(#soft)' });
@@ -88,7 +89,7 @@ export function drawScene(svg, { altitude, rising, weather, aurora }) {
       const x = rnd() * W, y = 14 + rnd() * 130, w = 40 + rnd() * 75;
       for (let k = 0; k < 3; k++) clouds.append(svgEl('ellipse', { cx: (x + (k - 1) * w * 0.55).toFixed(0), cy: (y + (rnd() - 0.5) * 9).toFixed(0), rx: (w * (0.5 + rnd() * 0.4)).toFixed(0), ry: (3 + rnd() * 7).toFixed(1) }));
     }
-    out.push(clouds);
+    sky.push(clouds);
     if (m.overcast > 0.05) out.push(stormSky(rnd, m, W, SEA + 10));
     if (m.thunder) out.push(...lightning(rnd, W, SEA));
   }
@@ -98,19 +99,17 @@ export function drawScene(svg, { altitude, rising, weather, aurora }) {
   const rough = Math.min(1, height / 6);
   const place = `translate(${SHIP_X} ${(SEA + 6 + Math.min(1, height / 6) * 10).toFixed(1)}) scale(${SCALE})`;
   const ship = svgEl('g', { transform: place }, drawShip('scene'));
-  const bob = svgEl('g', { class: 'bob' }, ship);
+  const bob = layer('bob', ship);
   bob.style.setProperty('--roll', `${Math.min(6.5, 0.25 + height * 0.62).toFixed(2)}deg`);
-  bob.style.setProperty('--heave', `${(swell * 0.5).toFixed(1)}px`);
+  bob.style.setProperty('--heave', (swell * 0.5).toFixed(1));
 
   const mirror = svgEl('g', { mask: 'url(#mirror-mask)', opacity: Math.max(0, 1 - height / 3.5).toFixed(2) },
     svgEl('g', { filter: 'url(#ripple)' }, svgEl('g', { transform: `translate(${SHIP_X} ${SEA + 8}) scale(${SCALE} ${-SCALE * 0.36})` }, drawShip('mirror'))));
-  const glitter = svgEl('g', { class: 'glitter', opacity: clear.toFixed(2) });
+  const glitter = [0, 1, 2].map(() => svgEl('g', { opacity: clear.toFixed(2) }));
   if (sunUp) {
     for (let i = 0; i < 26; i++) {
       const y = SEA + 2 + rnd() * (H - SEA), spread = 8 + (y - SEA) * 0.7;
-      const e = svgEl('path', { d: `M${(sunX + (rnd() - 0.5) * 2 * spread).toFixed(0)} ${y.toFixed(0)}h${(5 + rnd() * 14).toFixed(0)}` });
-      e.style.animationDelay = `${(-rnd() * 4).toFixed(1)}s`;
-      glitter.append(e);
+      glitter[i % 3].append(svgEl('path', { d: `M${(sunX + (rnd() - 0.5) * 2 * spread).toFixed(0)} ${y.toFixed(0)}h${(5 + rnd() * 14).toFixed(0)}` }));
     }
   }
   const foam = svgEl('g', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2) },
@@ -118,13 +117,14 @@ export function drawScene(svg, { altitude, rising, weather, aurora }) {
     svgEl('path', { d: `M${SHIP_X - 74} ${SEA + 11}q30 -5 88 -2q-20 6 -88 2z` }));
 
   const sea = { gloom: m.overcast, whitecaps: m.whitecaps };
+  out.unshift(layer('sky', ...sky));
   out.push(wave(SEA - 3, swell * 0.45, 150, 'far', sea), bob);
   if (height > 2.8) out.push(spray(rnd, SHIP_X + 292, SEA + 4, Math.min(1, (height - 2) / 5)));
-  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, 210, 'mid', sea), foam, mirror, glitter, wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
-  if (m.storm > 0.3) out.push(spindrift(rnd, m, W, SEA));
-  if (m.fog > 0.05) out.push(fog(rnd, m, W, H, SEA));
+  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, 210, 'mid', sea), layer('', foam, mirror), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
+  if (m.storm > 0.3) out.push(...spindrift(rnd, m, W, SEA));
+  if (m.fog > 0.05) out.push(...fog(rnd, m, W, H, SEA));
   if (m.falling) out.push(...precipitation(rnd, m, W, H));
-  svg.replaceChildren(...out);
+  box.replaceChildren(...out);
 }
 
 /** Technical drawing with its two main dimensions. */

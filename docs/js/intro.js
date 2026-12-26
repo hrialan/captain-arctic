@@ -31,7 +31,7 @@ export function endIntro() {
 export async function playIntro(map, { from, miles, draw, fade, target }) {
   const south = { lon: from.lon + 14, lat: clampLat(from.lat + 8) }, north = { lon: 4, lat: 48 };
   const size = (lat, k = 0) => globeZoom(map, lat) + k;
-  let start = null, skipped = null, frame, frames = 0;
+  let drawn = 0, start = null, skipped = null, frame, frames = 0;
   map.jumpTo({ center: [south.lon, south.lat], zoom: size(south.lat, FAR) });
   draw(0);
   fade(1);
@@ -66,7 +66,10 @@ export async function playIntro(map, { from, miles, draw, fade, target }) {
       if (time >= DRAW_MS + DIVE_MS) return finish();
       const f = ease(clamp(time / DRAW_MS)), dive = clamp((time - DRAW_MS) / DIVE_MS);
       if (dive === 0 || !step.top) {
-        draw(f);
+        if (t - drawn > 45) { // the line does not need every frame
+          drawn = t;
+          draw(f);
+        }
         $('intro-miles').textContent = nf(Math.round((miles * f) / 10) * 10);
         step.top = null;
       }

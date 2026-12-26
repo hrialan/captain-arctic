@@ -454,7 +454,9 @@ function createMap() {
   const source = (data) => ({ type: 'geojson', data });
   const dashed = (id, src, dash, width, opacity, filter) => ({ id, type: 'line', source: src, ...(filter && { filter }), paint: { 'line-color': c.route, 'line-width': width, 'line-opacity': opacity, 'line-dasharray': dash } });
   map = new maplibregl.Map({
-    container: 'map', attributionControl: false, minZoom: 0.4, maxZoom: 12, center: lngLat(last), zoom: 3,
+    container: 'map', attributionControl: false,
+    pixelRatio: Math.min(devicePixelRatio || 1, 2), // a phone at 3 would draw twice as many pixels for no visible gain
+    minZoom: 0.4, maxZoom: 12, center: lngLat(last), zoom: 3,
     cooperativeGestures: small.matches,
     locale: mapTexts(),
     style: {
@@ -815,6 +817,7 @@ const update = () => refresh().catch((e) => {
 });
 
 drawBlueprint($('blueprint'));
+new IntersectionObserver(([e]) => { $('scene').classList.toggle('paused', !e.isIntersecting); }).observe($('scene'));
 initLanguage();
 setupInstall();
 update();

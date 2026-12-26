@@ -30,7 +30,7 @@ export class WindLayer {
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.map.getContainer();
-    const r = Math.min(2, devicePixelRatio || 1);
+    const r = Math.min(1.5, devicePixelRatio || 1);
     Object.assign(this.canvas, { width: w * r, height: h * r });
     this.ctx.setTransform(r, 0, 0, r, 0, 0);
     this.w = w;
@@ -53,7 +53,7 @@ export class WindLayer {
     // Thin out towards the edge of the grid, so that it does not end in a hard line.
     const x = (lon - g.lon0) / g.dLon, y = (lat - g.lat0) / g.dLat;
     if (Math.min(x, g.cols - 1 - x, y, g.rows - 1 - y) < Math.random()) return null;
-    return { lon, lat, age: Math.random() * 90, xy: null };
+    return { lon, lat, age: Math.random() * 45, xy: null };
   }
 
   set(on) {
@@ -66,18 +66,25 @@ export class WindLayer {
   run() {
     const go = this.on && this.visible && !document.hidden;
     if (!go) { cancelAnimationFrame(this.frame); this.frame = null; return; }
-    this.frame ??= requestAnimationFrame(() => this.step());
+    this.frame ??= requestAnimationFrame((t) => {
+      this.frame = null;
+      if (t - (this.last ?? 0) > 30) { // 30 pictures a second are enough, and half the work
+        this.last = t;
+        this.step();
+      }
+      this.run();
+    });
   }
 
   step() {
     const { ctx, map } = this;
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = 'rgba(0,0,0,.94)';
+    ctx.fillStyle = 'rgba(0,0,0,.88)';
     ctx.fillRect(0, 0, this.w, this.h);
     ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = this.color;
     ctx.lineWidth = 1.5;
-    const scale = 0.055 / 2 ** (map.getZoom() - 2); // same speed on screen at every zoom
+    const scale = 0.11 / 2 ** (map.getZoom() - 2); // same speed on screen at every zoom
     if (!map.isMoving()) {
       const { lng, lat } = map.getCenter();
       const center = { lon: lng, lat };
@@ -86,19 +93,17 @@ export class WindLayer {
       ctx.beginPath();
       for (let i = 0; i < this.count * this.coverage; i++) {
         let p = this.particles[i];
-        const wind = p && p.age < 100 ? sample(this.grid, p.lon, p.lat) : null;
+        const wind = p && p.age < 50 ? sample(this.grid, p.lon, p.lat) : null;
         if (!wind) { this.particles[i] = this.spawn(); continue; }
         p.lat += (wind[1] * scale) / 5;
         p.lon += (wind[0] * scale) / 5 / Math.max(0.15, Math.cos((p.lat * Math.PI) / 180));
         p.age++;
-        if (distanceNm(p, center) > 4200) { p.age = 100; continue; } // over the horizon of the globe
+        if (distanceNm(p, center) > 4200) { p.age = 50; continue; } // over the horizon of the globe
         const q = map.project([p.lon, p.lat]);
-        if (p.xy && Math.hypot(q.x - p.xy.x, q.y - p.xy.y) < 30) { ctx.moveTo(p.xy.x, p.xy.y); ctx.lineTo(q.x, q.y); }
+        if (p.xy && Math.hypot(q.x - p.xy.x, q.y - p.xy.y) < 60) { ctx.moveTo(p.xy.x, p.xy.y); ctx.lineTo(q.x, q.y); }
         p.xy = q;
       }
       ctx.stroke();
     }
-    this.frame = null;
-    this.run();
   }
 }

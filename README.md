@@ -47,7 +47,7 @@ The `data` branch holds the history of the voyage. Do not delete it.
 | `docs/js/intro.js` | Arrival from space, on the first visit. Play it again with `?intro` |
 | `docs/js/weather-effects.js` | Storm, rain, snow, fog and lightning of the scene. Preview with `?demo=storm`, `thunder`, `blizzard` or `fog` |
 | `docs/js/i18n.js` | English and French |
-| `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
+| `docs/data/` | Coastlines, glaciers and sea depths, simplified from Natural Earth, and expedition dates |
 | `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
 | `scripts/stamp.mjs` | Fingerprints of the scripts and styles, so browsers never mix two releases |
 | `scripts/expeditions.mjs` | Comparison with the calendar of SELAR |

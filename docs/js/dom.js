@@ -16,3 +16,9 @@ export const el = (name, text, className) => {
 export const nf = (v, digits = 0) => v.toLocaleString(locale(), { maximumFractionDigits: digits }).replace('-', '−');
 export const date = (t, options) => new Date(t * 1000).toLocaleString(locale(), options);
 export const DAY_TIME = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+
+/**
+ * One transparent sheet of the scene. Whatever moves gets its own sheet: the browser then slides a finished
+ * picture instead of drawing the whole scene again 60 times a second, which small phones cannot afford.
+ */
+export const layer = (className, ...children) => svgEl('svg', { viewBox: '0 0 480 320', class: `layer ${className}` }, ...children);
