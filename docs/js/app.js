@@ -39,8 +39,8 @@ const PLACES = [
 const state = { points: [], last: null, voyage: null, guess: null, weather: null, kp: null, depth: null };
 let map, vessel, logo, ghost, ghostLabel, wind, light = 'day';
 
-async function getJson(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+async function getJson(url, options) {
+  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -674,7 +674,7 @@ function initLanguage() {
 let expeditions = null;
 
 async function renderExpeditions() {
-  expeditions ??= await getJson('data/expeditions.json');
+  expeditions ??= await getJson('data/expeditions.json', { cache: 'no-cache' });
   const data = expeditions;
   const today = new Date().toISOString().slice(0, 10);
   const day = (iso, options) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(), { timeZone: 'UTC', ...options });

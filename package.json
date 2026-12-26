@@ -3,11 +3,13 @@
   "description": "Live tracker for the polar sailing ship Captain Arctic",
   "homepage": "https://hrialan.github.io/captain-arctic/",
   "repository": "github:hrialan/captain-arctic",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "stamp": "node scripts/stamp.mjs",
     "start": "python3 -m http.server -d docs 8000"
   }
 }

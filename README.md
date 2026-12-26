@@ -45,6 +45,7 @@ The `data` branch holds the history of the voyage. Do not delete it.
 | `docs/js/i18n.js` | English and French |
 | `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
 | `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
+| `scripts/stamp.mjs` | Fingerprints of the scripts and styles, so browsers never mix two releases |
 | `test/` | Unit tests |
 
 ## Development
@@ -54,6 +55,7 @@ Requires Node.js 22 or later, and Python 3 for the local web server.
 ```sh
 npm test    # unit tests
 npm start   # http://localhost:8000, with live data
+npm run stamp   # after changing docs/style.css or docs/js/, before committing
 ```
 
 Expedition dates are edited by hand in `docs/data/expeditions.json`.
@@ -79,6 +81,10 @@ Expedition dates are edited by hand in `docs/data/expeditions.json`.
 | Geomagnetic activity | [NOAA SWPC](https://www.swpc.noaa.gov/) |
 | Land, glaciers and depths | [Natural Earth](https://www.naturalearthdata.com/), simplified. Depths are uniform beyond 84.4° N |
 | Expedition dates | [SELAR](https://selar.cc/pages/the-expeditions) |
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). Files in `docs/vendor/` and the data listed above keep their own licences, and the name and livery of the ship belong to their owners.
 
 ## Contact
 
