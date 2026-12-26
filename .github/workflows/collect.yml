@@ -1,0 +1,62 @@
+name: Collect positions
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['collector/**', '.github/workflows/collect.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test collector/lib.test.mjs
+
+      - name: Check out the data branch
+        run: |
+          # ls-remote exits with 2 when the branch does not exist; any other failure must stop the job.
+          code=0; git ls-remote --exit-code --heads origin data || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch --depth=1 origin data
+            git worktree add -B data out FETCH_HEAD
+          elif [ "$code" = 2 ]; then
+            git worktree add --orphan -b data out
+          else
+            exit "$code"
+          fi
+
+      - name: Collect
+        id: collect
+        env:
+          BARENTSWATCH_CLIENT_ID: ${{ secrets.BARENTSWATCH_CLIENT_ID }}
+          BARENTSWATCH_CLIENT_SECRET: ${{ secrets.BARENTSWATCH_CLIENT_SECRET }}
+        run: node collector/collect.mjs out
+
+      - name: Publish
+        if: always() && steps.collect.outcome != 'skipped'
+        working-directory: out
+        run: |
+          git add track.json
+          # Commit when something other than the check time moved, and at least every 6 hours.
+          if git rev-parse -q --verify HEAD >/dev/null; then
+            changed=$(git diff --cached -U0 -- track.json | grep -E '^[+-][^+-]' | grep -vc '"checked"' || true)
+            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+            if [ "$changed" = 0 ] && [ "$age" -lt 21600 ]; then echo "Nothing new"; exit 0; fi
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Positions $(date -u +%FT%H:%MZ)"
+          git push origin data
