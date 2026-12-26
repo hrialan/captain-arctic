@@ -48,6 +48,8 @@ The `data` branch holds the history of the voyage. Do not delete it.
 | `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
 | `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
 | `scripts/stamp.mjs` | Fingerprints of the scripts and styles, so browsers never mix two releases |
+| `scripts/expeditions.mjs` | Comparison with the calendar of SELAR |
+| `scripts/screenshot.mjs` | Visual check on a computer and a phone |
 | `scripts/icons.mjs` | Draws the app icons |
 | `test/` | Unit tests |
 
@@ -61,7 +63,11 @@ npm start   # http://localhost:8000, with live data
 npm run stamp   # after changing docs/style.css or docs/js/, before committing
 ```
 
-Expedition dates are edited by hand in `docs/data/expeditions.json`.
+`node scripts/expeditions.mjs` compares `docs/data/expeditions.json` with the calendar published by SELAR, and updates it with `--write`.
+
+### Maintenance with Claude Code
+
+Recurring tasks are described as [skills](.claude/skills): `/update-expeditions`, `/update-route`, `/check-tracker` and `/publish`.
 
 ## Setting up your own copy
 
