@@ -63,7 +63,7 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 /* Scene */
 .scene { position: relative; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; container-type: inline-size; contain: strict; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; --u: calc(100cqw / 480); /* one unit of the drawing */ }
-.sliding { inset: auto; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); overflow: hidden; }
+.patch { inset: auto; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); overflow: hidden; }
 .paused * { animation-play-state: paused !important; }
 .scene ~ .now { margin-top: 28px; }
 .no-position .now, .loading .now { margin-top: 40px; }
@@ -124,6 +124,20 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .water { fill: var(--water); }
 .crest { fill: none; stroke: #fff; stroke-opacity: .22; stroke-width: 1; }
 .foam { fill: #fff; }
+.bow-wave { opacity: 0; transform-origin: 30% 100%; animation: bow-wave var(--period) ease-in-out calc(var(--phase) * var(--period) * -1 - var(--clock)) infinite; }
+@keyframes bow-wave {
+  0%, 100% { opacity: calc(.25 * var(--strength)); transform: scale(.6, .2); }
+  30% { opacity: calc(.5 * var(--strength)); transform: scale(.75, .4); }
+  54% { opacity: var(--strength); transform: scale(1.1, 1); }
+  78% { opacity: calc(.55 * var(--strength)); transform: translateX(calc(-5 * var(--u))) scale(1, .4); }
+}
+.wake { opacity: 0; animation: wake var(--period) linear calc(var(--phase) * var(--period) * -1 - var(--clock)) infinite; }
+/* 210 of the 350 units of the wave in 60 % of its period: the speed of the water. */
+@keyframes wake {
+  0% { opacity: 0; transform: rotate(calc(1deg * var(--tilt))) scale(.4, 1); }
+  10% { opacity: var(--strength); }
+  60%, 100% { opacity: 0; transform: translateX(calc(-210 * var(--u))) rotate(calc(1deg * var(--tilt))) scale(1.5, .6); }
+}
 .glitter { stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; animation: glitter 3.2s ease-in-out infinite alternate; }
 .glitter + .glitter { animation-delay: -1.3s; animation-duration: 2.7s; }
 .glitter + .glitter + .glitter { animation-delay: -2.4s; animation-duration: 3.9s; }

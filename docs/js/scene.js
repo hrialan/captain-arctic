@@ -1,5 +1,5 @@
 // The ship in the light, sea and sky it is probably living right now.
-import { el, layer, slidingLayer, svgEl } from './dom.js';
+import { el, layer, patch, slidingLayer, svgEl } from './dom.js';
 import { drawShip } from './ship.js';
 import { fog, lightning, mood, precipitation, spindrift, spray, stormSky } from './weather-effects.js';
 
@@ -15,6 +15,36 @@ export function motion(amplitude) {
   const slope = Math.atan((2 * Math.PI * amplitude) / SWELL) * (180 / Math.PI);
   const crest = (MIDSHIP / SWELL) % 1 - 0.05;
   return { heave: amplitude * 0.55, pitch: Math.min(7, slope * 0.42), heavePhase: crest, pitchPhase: crest + 0.25 };
+}
+
+const BOW = SHIP_X + 290;
+
+/** Water pushed up by the bow: it swells when the bow plunges, then falls back. */
+function bowWave(strength, phase) {
+  const x = BOW - 6, y = SEA - 9, bottom = SEA + 13;
+  const e = patch('bow-wave', x, y, 48, 24,
+    svgEl('path', { class: 'foam', opacity: 0.4, d: `M${x + 1} ${bottom}q9 -9 17 -10q9 -6 14 -1q8 1 13 11z` }),
+    svgEl('path', { class: 'foam', opacity: 0.6, d: `M${x + 3} ${bottom}q8 -12 16 -13q7 -2 9 5q6 -1 9 8z` }));
+  e.style.setProperty('--phase', phase);
+  e.style.setProperty('--strength', strength.toFixed(2));
+  return e;
+}
+
+/**
+ * Foam left by the bow, carried along the hull by the wave. It goes at the speed of the wave, so each
+ * patch keeps its place on the slope: height and tilt are worked out once.
+ */
+function wake(strength, { y, amplitude }, pitchPhase) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const born = i / 7, a = 2 * Math.PI * (BOW / SWELL + born);
+    const plunge = 0.5 - 0.5 * Math.cos(2 * Math.PI * (born + pitchPhase)); // 1 when the bow is at its lowest
+    const w = 30 + 26 * plunge, h = 2.5 + 2.5 * plunge, top = y - amplitude * Math.cos(a) + 1 + (i % 3) * 1.6;
+    const tilt = Math.atan(((2 * Math.PI * amplitude) / SWELL) * Math.sin(a)) * (180 / Math.PI);
+    const e = patch('wake', BOW - w, +top.toFixed(1), +w.toFixed(1), +h.toFixed(1),
+      svgEl('path', { class: 'foam', d: `M${BOW - w} ${top + h * 0.6}q${w * 0.35} ${-h * 0.8} ${w * 0.6} ${-h * 0.45}t${w * 0.4} ${h * 0.4}q${-w * 0.5} ${h * 0.7} ${-w} ${h * 0.05}z` }));
+    for (const [name, value] of Object.entries({ phase: -born, tilt, strength: strength * (0.18 + 0.4 * plunge) })) e.style.setProperty(`--${name}`, value.toFixed(3));
+    return e;
+  });
 }
 
 /** Wraps an element in a sheet that moves on its own. */
@@ -135,14 +165,14 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
       glitter[i % 3].append(svgEl('path', { d: `M${(sunX + (rnd() - 0.5) * 2 * spread).toFixed(0)} ${y.toFixed(0)}h${(5 + rnd() * 14).toFixed(0)}` }));
     }
   }
-  // The bow wave moves with the ship.
-  ship.append(svgEl('path', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2), d: `M${SHIP_X + 288} ${SEA + 9}q14 -9 22 -1q9 -3 14 3q-18 5 -36 -2z` }));
+  const foam = 1 - rough, carrier = { y: SEA + 9 + swell * 0.3, amplitude: swell * 0.75 };
+  if (foam > 0.05) ship.after(bowWave(foam, tip.phase));
 
   const sea = { gloom: m.overcast, whitecaps: m.whitecaps };
   out.unshift(layer('sky', ...sky));
   out.push(wave(SEA - 3, swell * 0.45, 150, 'far', sea), afloat);
   if (height > 2.8) out.push(mover('', spray(rnd, SHIP_X + 292, SEA + 4, Math.min(1, (height - 2) / 5)), tip));
-  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, SWELL, 'mid', sea), mover('pitch', layer('', mirror), { ...tip, angle: (-pitch * 0.6).toFixed(2) }), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
+  out.push(wave(carrier.y, carrier.amplitude, SWELL, 'mid', sea), ...(foam > 0.05 ? wake(foam, carrier, pitchPhase) : []), mover('pitch', layer('', mirror), { ...tip, angle: (-pitch * 0.6).toFixed(2) }), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
   if (m.storm > 0.3) out.push(...spindrift(rnd, m, W, SEA));
   if (m.fog > 0.05) out.push(...fog(rnd, m, W, H, SEA));
   if (m.falling) out.push(...precipitation(rnd, m, W, H));

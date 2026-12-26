@@ -23,13 +23,19 @@ export const DAY_TIME = { day: 'numeric', month: 'short', hour: '2-digit', minut
  */
 export const layer = (className, ...children) => svgEl('svg', { viewBox: '0 0 480 320', class: `layer ${className}` }, ...children);
 
+/** Small sheet, cut to a part of the scene. */
+export function patch(className, x, y, width, height, ...children) {
+  const e = svgEl('svg', { viewBox: `${x} ${y} ${width} ${height}`, class: `layer patch ${className}` }, ...children);
+  for (const [name, value] of Object.entries({ x, y, w: width, h: height })) e.style.setProperty(`--${name}`, value);
+  return e;
+}
+
 /**
  * Sheet that slides to the left without end: its drawing repeats every `period`. It is cut to what can be seen,
  * because Safari paints very wide layers tile by tile, and a late tile shows up as a square.
  */
 export function slidingLayer(className, period, top, bottom, ...children) {
-  const x = -2, width = 480 + period + 4, height = bottom - top;
-  const e = svgEl('svg', { viewBox: `${x} ${top} ${width} ${height}`, class: `layer sliding ${className}` }, ...children);
-  for (const [name, value] of Object.entries({ x, y: top, w: width, h: height, shift: period })) e.style.setProperty(`--${name}`, value);
+  const e = patch(`sliding ${className}`, -2, top, 480 + period + 4, bottom - top, ...children);
+  e.style.setProperty('--shift', period);
   return e;
 }
