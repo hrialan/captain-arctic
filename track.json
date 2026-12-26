@@ -4,9 +4,9 @@
   "imo": 1108134,
   "mmsi": 228483900
  },
- "checked": "2026-12-26T17:58:16Z",
+ "checked": "2026-12-26T18:01:29Z",
  "sources": {
-  "barentswatch": "not configured",
+  "barentswatch": "ok",
   "openwaters": "ok"
  },
  "attribution": {
