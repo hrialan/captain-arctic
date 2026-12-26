@@ -2,7 +2,7 @@ name: Collect positions
 
 on:
   schedule:
-    - cron: '17 5,17 * * *' # twice a day, UTC
+    - cron: '17 */3 * * *' # every 3 hours, UTC
   workflow_dispatch:
   push:
     branches: [main]
@@ -50,11 +50,11 @@ jobs:
         working-directory: out
         run: |
           git add track.json
-          # Commit when something other than the check time moved, and at least every 6 hours.
+          # Commit when something other than the check time moved, and at least every 2 hours.
           if git rev-parse -q --verify HEAD >/dev/null; then
             changed=$(git diff --cached -U0 -- track.json | grep -E '^[+-][^+-]' | grep -vc '"checked"' || true)
             age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-            if [ "$changed" = 0 ] && [ "$age" -lt 21600 ]; then echo "Nothing new"; exit 0; fi
+            if [ "$changed" = 0 ] && [ "$age" -lt 7200 ]; then echo "Nothing new"; exit 0; fi
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

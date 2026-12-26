@@ -58,7 +58,7 @@ function renderNow(last, voyage, checked) {
   document.title = `${headline} · Captain Arctic`;
 
   $('seen').textContent = `Dernier signal ${ago(age)}, le ${date(last.t, DAY_TIME)}.`;
-  // Positions are collected twice a day: the ship is silent only if the last check found nothing recent.
+  // Positions are collected every 3 hours: the ship is silent only if the last check found nothing recent.
   $('silence').hidden = checked - last.t < SILENCE_S;
   $('silence').textContent = still
     ? 'Le navire n’émet plus ou n’est plus capté depuis.'
