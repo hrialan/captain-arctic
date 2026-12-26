@@ -10,6 +10,8 @@ Une page pour suivre [Captain Arctic](https://selar.cc/fr/pages/the-ship), voili
 2. Le script lit les positions AIS publiques d’Open Waters AIS et de BarentsWatch, écarte les points aberrants et complète `track.json` sur la branche `data`.
 3. La page (`docs/`, servie par GitHub Pages) lit ce fichier. Le navigateur du visiteur demande la météo à Open-Meteo.
 
+La position estimée, le trajet jusqu’à Tromsø et le journal de bord sont calculés dans `docs/voyage.js`. Le trajet futur est une supposition.
+
 La branche `data` contient l’historique du voyage : ne pas la supprimer.
 
 ## Installation
@@ -28,4 +30,4 @@ Les dates d’expédition se modifient dans `docs/data/expeditions.json`.
 
 ## Données et licences
 
-Positions : [Open Waters AIS](https://openwaters.io/ais/) (usage non commercial) et contributeurs [AISHub](https://www.aishub.net) ; data delivered by [BarentsWatch](https://www.barentswatch.no) (NLOD). Météo : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Indice Kp : NOAA SWPC. Terres : Natural Earth. Carte : MapLibre GL JS. Police : Familjen Grotesk (OFL).
+Positions : [Open Waters AIS](https://openwaters.io/ais/) (usage non commercial) et contributeurs [AISHub](https://www.aishub.net) ; data delivered by [BarentsWatch](https://www.barentswatch.no) (NLOD). Météo : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Indice Kp : NOAA SWPC. Terres, glaciers et profondeurs : Natural Earth (relief simplifié, uniforme au-delà de 84,4° nord). Carte : MapLibre GL JS. Police : Familjen Grotesk (OFL).

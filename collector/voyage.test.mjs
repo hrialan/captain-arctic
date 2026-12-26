@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { distanceNm } from '../docs/geo.js';
+import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta } from '../docs/voyage.js';
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../docs/data/${f}`, import.meta.url)));
+const T = Date.parse('2026-12-25T02:20:00Z') / 1000;
+const last = { t: T, lat: -20.93, lon: 54.78, sog: 9.6, cog: 239 };
+
+test('the expected route never crosses land', () => {
+  const land = read('land-50m.json').features;
+  const { total } = journey(last);
+  const hits = [];
+  for (let nm = 10; nm < total - 25; nm += 10) {
+    const p = chainPoint(nm);
+    if (land.some((f) => inPolygon(p, f.geometry.coordinates))) hits.push([nm, p.lat.toFixed(2), p.lon.toFixed(2)]);
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('estimate: sails at the last speed, stops at the port, and refuses wild guesses', () => {
+  const day = estimate(last, 'DURBAN', T + 86400);
+  assert.ok(Math.abs(day.sailed - 230.4) < 6);
+  assert.ok(day.lat < last.lat && day.lon < last.lon);
+  assert.ok(day.cog > 180 && day.cog < 270);
+  const late = estimate(last, 'DURBAN', T + 11 * 86400);
+  assert.ok(late.arrived && distanceNm(late, { lat: -29.87, lon: 31.05 }) < 10);
+  assert.equal(estimate(last, 'DURBAN', T + 600), null);
+  assert.equal(estimate(last, 'DURBAN', T + 30 * 86400), null);
+  assert.equal(estimate(last, 'FOR ORDERS', T + 86400), null);
+  assert.equal(estimate({ ...last, sog: 0 }, 'DURBAN', T + 86400), null);
+  assert.equal(estimate({ ...last, lat: 10, lon: 80 }, 'DURBAN', T + 86400), null);
+});
+
+test('journey ends in the north', () => {
+  assert.ok(journey(last).left > 8000);
+  assert.equal(journey({ lat: 69.65, lon: 18.96 }), null);
+  assert.equal(journey({ lat: 78, lon: 13 }), null);
+});
+
+test('arrival time: next occurrence, never a stale one', () => {
+  assert.equal(new Date(parseEta('01-01 12:00', T) * 1000).toISOString(), '2027-01-01T12:00:00.000Z');
+  assert.equal(parseEta('12-20 12:00', T), null);
+  assert.equal(parseEta('00-00 24:60', T), null);
+  assert.equal(parseEta(null, T), null);
+});
+
+test('logbook: outing, departure and passages', () => {
+  const p = (h, lat, lon, sog) => ({ t: T + h * 3600, lat, lon, sog, cog: 0 });
+  const home = [-20.148, 57.488];
+  const log = logbook([p(0, ...home, 0), p(2, -20, 57.3, 9), p(4, ...home, 0), p(20, ...home, 0), p(28, -20.7, 55.5, 10), p(60, -24, 50, 10)]);
+  assert.deepEqual(log.map((e) => e.title), ['Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis', 'Sortie en mer depuis Port-Louis']);
+  assert.ok(logbook([]).length === 0);
+});
+
+test('depth bands and Beaufort', () => {
+  const contours = read('depth.json');
+  assert.ok(depthBand({ lat: -24, lon: 50 }, contours)[0] >= 3000);
+  assert.ok(depthBand({ lat: 54, lon: 3 }, contours)[0] <= 200); // North Sea
+  assert.deepEqual([0, 1, 3, 4, 8, 16, 17, 40, 64].map((k) => beaufort(k).force), [0, 1, 1, 2, 3, 4, 5, 8, 12]);
+});

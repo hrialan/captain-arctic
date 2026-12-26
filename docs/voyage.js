@@ -1,0 +1,181 @@
+// What can be deduced from the track: estimated position, journey north, logbook. Pure functions.
+import { distanceNm, findPort, isStill, sailedNm } from './geo.js';
+
+// Likely sea route to the Arctic round the Cape of Good Hope. Only named stops can match a destination.
+const CHAIN = [
+  ['Port-Louis', -20.15, 57.45], [null, -20.55, 55.6], [null, -26.6, 46], ['Durban', -29.87, 31.1], [null, -31.8, 30.3], [null, -34.6, 26],
+  [null, -35.4, 20], [null, -34.6, 17.9], ['Le Cap', -33.9, 18.2], [null, -17, 5], [null, 3, -13], ['Dakar', 14.7, -17.9], [null, 21, -18.6], ['Las Palmas', 28.3, -15.2],
+  [null, 36, -11.2], [null, 43.4, -10.2], [null, 48.6, -8.5], [null, 51.2, -11.6], [null, 55.5, -11], [null, 59.6, -6.5], [null, 63, 3],
+  [null, 67.2, 9.6], [null, 69.6, 15.4], [null, 70.35, 18.6], ['Tromsø', 69.75, 19.05],
+].map(([name, lat, lon]) => ({ name, lat, lon }));
+
+const cumulative = CHAIN.reduce((acc, p, i) => [...acc, i ? acc[i - 1] + distanceNm(CHAIN[i - 1], p) : 0], []);
+const TOTAL = cumulative.at(-1);
+const nodeAt = (name) => cumulative[CHAIN.findIndex((p) => p.name === name)];
+
+/** Point at a distance (nm) along the chain. */
+export function chainPoint(nm) {
+  const d = Math.max(0, Math.min(TOTAL, nm));
+  let i = 1;
+  while (i < CHAIN.length - 1 && cumulative[i] < d) i++;
+  const a = CHAIN[i - 1], b = CHAIN[i];
+  const f = (d - cumulative[i - 1]) / (cumulative[i] - cumulative[i - 1]);
+  return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+}
+
+/** Points of the chain between two distances, both ends included. */
+export function chainBetween(from, to) {
+  return [chainPoint(from), ...CHAIN.filter((_, i) => cumulative[i] > from && cumulative[i] < to), chainPoint(to)];
+}
+
+/** Closest place on the chain: { along, off } in nm. */
+export function locate(p) {
+  let best = { along: 0, off: Infinity };
+  for (let nm = 0; nm <= TOTAL; nm += 5) {
+    const off = distanceNm(p, chainPoint(nm));
+    if (off < best.off) best = { along: nm, off };
+  }
+  return best;
+}
+
+/** The journey to Tromsø, or null once the ship is north or away from the expected route. */
+export function journey(p) {
+  const { along, off } = locate(p);
+  if (off > 350 || along > TOTAL - 60) return null;
+  return {
+    along, total: TOTAL, left: TOTAL - along,
+    stops: CHAIN.flatMap((c, i) => (c.name ? [{ name: c.name, at: cumulative[i] }] : [])),
+  };
+}
+
+const ESTIMATE_AFTER_S = 2 * 3600;
+const ESTIMATE_MAX_S = 12 * 86400;
+
+/**
+ * Where the ship should be if it kept its last speed towards the port it announced.
+ * Null when that would be a wild guess.
+ */
+export function estimate(last, destination, t) {
+  const port = findPort(destination);
+  const age = t - last.t;
+  const goal = port ? nodeAt(port.name) : undefined;
+  if (goal === undefined || age < ESTIMATE_AFTER_S || age > ESTIMATE_MAX_S || !(last.sog >= 3)) return null;
+  const { along, off } = locate(last);
+  if (off > 200 || goal <= along) return null;
+  const reached = along + (last.sog * age) / 3600;
+  const arrived = reached >= goal;
+  const at = Math.min(reached, goal);
+  const p = chainPoint(at), ahead = chainPoint(Math.min(at + 5, TOTAL)), behind = chainPoint(at - 5);
+  const [a, b] = arrived ? [behind, p] : [p, ahead];
+  const cog = (Math.atan2((b.lon - a.lon) * Math.cos((p.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI;
+  return { ...p, cog: Math.round(cog + 360) % 360, sailed: at - along, arrived, port, path: [last, ...chainBetween(along, at).slice(1)] };
+}
+
+/** AIS arrival time, "MM-DD HH:MM" in UTC without a year: the first one after the last signal. */
+export function parseEta(text, after) {
+  const m = /^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(text ?? '');
+  if (!m) return null;
+  const [month, day, hour, minute] = m.slice(1).map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  const year = new Date(after * 1000).getUTCFullYear();
+  for (const y of [year, year + 1]) {
+    const t = Date.UTC(y, month - 1, day, hour, minute) / 1000;
+    // The field is typed by hand: an old arrival time left in place must not become "next year".
+    if (t >= after) return t - after < 90 * 86400 ? t : null;
+  }
+  return null;
+}
+
+/* ---------- Logbook ---------- */
+
+const LINES = [
+  [66.56, 'le cercle polaire arctique'], [23.44, 'le tropique du Cancer'], [0, 'l’équateur'],
+  [-23.44, 'le tropique du Capricorne'], [80, 'le 80ᵉ parallèle nord'],
+];
+const LANDMARKS = [
+  ['La Réunion', -21.13, 55.53, 45], ['Madagascar', -25.6, 45.1, 130], ['le cap des Aiguilles', -34.83, 20, 90], ['le cap de Bonne-Espérance', -34.36, 18.47, 50],
+  ['les îles du Cap-Vert', 16, -24, 150], ['les îles Canaries', 28.3, -16, 90], ['le cap Finisterre', 42.9, -9.3, 90],
+  ['Ouessant', 48.46, -5.1, 90], ['les îles Féroé', 62, -7, 90], ['les îles Lofoten', 68.2, 13.8, 60], ['l’île aux Ours', 74.4, 19, 50],
+];
+const PLACES = [['Port-Louis', -20.15, 57.49], ['Durban', -29.87, 31.05], ['Le Cap', -33.9, 18.43], ['Dakar', 14.68, -17.42],
+  ['Las Palmas', 28.14, -15.41], ['Brest', 48.38, -4.49], ['Bergen', 60.4, 5.31], ['Bodø', 67.28, 14.38], ['Tromsø', 69.65, 18.96],
+  ['Longyearbyen', 78.23, 15.6], ['Constable Point', 70.75, -22.65]].map(([name, lat, lon]) => ({ name, lat, lon }));
+const placeOf = (p) => PLACES.find((q) => distanceNm(p, q) < 12)?.name ?? null;
+
+function passages(points, first) {
+  const events = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    for (const [lat, name] of LINES) {
+      if ((a.lat - lat) * (b.lat - lat) < 0) events.push({ index: first + i, t: b.t, title: `Franchit ${name}`, detail: b.lat > a.lat ? 'Cap au nord' : 'Cap au sud' });
+    }
+  }
+  for (const [name, lat, lon, radius] of LANDMARKS) {
+    let best = null;
+    points.forEach((p, i) => {
+      const d = distanceNm(p, { lat, lon });
+      if (d < radius && (!best || d < best.d)) best = { d, i };
+    });
+    if (best) events.push({ index: first + best.i, t: points[best.i].t, title: `Passe près de ${name}`.replace('de le ', 'du ').replace('de les ', 'des '), detail: null });
+  }
+  return events;
+}
+
+/** Events read in the track, newest first: { index, t, title, detail }. */
+export function logbook(points) {
+  const events = [];
+  let rest = null; // index of the last point at rest
+  points.forEach((p, i) => {
+    if (!isStill(p)) return;
+    if (rest !== null && i - rest > 1) {
+      const leg = points.slice(rest, i + 1);
+      const nm = sailedNm(leg);
+      if (nm >= 5) {
+        const from = placeOf(points[rest]), to = placeOf(p);
+        const top = Math.max(...leg.map((q) => q.sog ?? 0));
+        const detail = `${Math.round(nm)} milles, ${top.toLocaleString('fr-FR')} nœuds au plus`;
+        if (distanceNm(points[rest], p) < 5) {
+          events.push({ index: rest + Math.floor(leg.length / 2), t: points[rest].t, title: from ? `Sortie en mer depuis ${from}` : 'Sortie en mer', detail });
+        } else {
+          events.push({ index: rest, t: points[rest].t, title: from ? `Quitte ${from}` : 'Reprend la mer', detail: null });
+          events.push(...passages(leg, rest));
+          events.push({ index: i, t: p.t, title: to ? `Arrive à ${to}`.replace('à Le ', 'au ') : 'S’arrête', detail });
+        }
+      }
+    }
+    rest = i;
+  });
+  if (rest !== null && rest < points.length - 1 && sailedNm(points.slice(rest)) >= 5) {
+    const from = placeOf(points[rest]);
+    events.push({ index: rest, t: points[rest].t, title: from ? `Quitte ${from}` : 'Reprend la mer', detail: null });
+    events.push(...passages(points.slice(rest), rest));
+  }
+  return events.sort((a, b) => b.t - a.t || b.index - a.index);
+}
+
+/* ---------- Depth and wind ---------- */
+
+function inRing([x, y], ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+export const inPolygon = (p, rings) => inRing([p.lon, p.lat], rings[0]) && !rings.slice(1).some((r) => inRing([p.lon, p.lat], r));
+
+/** Depth band under a point, from nested contour polygons: [min, max] in metres. */
+export function depthBand(p, contours) {
+  const levels = [0, 200, 1000, 2000, 3000, 4000, 5000, 6000];
+  let d = 0;
+  for (const f of contours.features) if (f.properties.d > d && inPolygon(p, f.geometry.coordinates)) d = f.properties.d;
+  return [d, levels[levels.indexOf(d) + 1] ?? null];
+}
+
+const BEAUFORT = [[1, 'calme'], [3, 'très légère brise'], [6, 'légère brise'], [10, 'petite brise'], [16, 'jolie brise'], [21, 'bonne brise'],
+  [27, 'vent frais'], [33, 'grand frais'], [40, 'coup de vent'], [47, 'fort coup de vent'], [55, 'tempête'], [63, 'violente tempête']];
+export function beaufort(knots) {
+  const i = BEAUFORT.findIndex(([below]) => Math.round(knots) <= below - (below === 1 ? 1 : 0));
+  return i < 0 ? { force: 12, name: 'ouragan' } : { force: i, name: BEAUFORT[i][1] };
+}
