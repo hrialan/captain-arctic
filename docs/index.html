@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=416b4b38">
+<link rel="stylesheet" href="style.css?v=5ce70862">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=0ea14bc1",
@@ -26,17 +26,19 @@
     "./js/forecast.js": "./js/forecast.js?v=73b6b9e8",
     "./js/geo.js": "./js/geo.js?v=fac18a09",
     "./js/i18n.js": "./js/i18n.js?v=3c8d2a11",
-    "./js/scene.js": "./js/scene.js?v=8f87d69b",
+    "./js/scene.js": "./js/scene.js?v=62d3880c",
     "./js/ship.js": "./js/ship.js?v=9cd97374",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
+    "./js/weather-effects.js": "./js/weather-effects.js?v=52e37858",
     "./js/wind.js": "./js/wind.js?v=193237ca"
   } }
 </script>
-<script type="module" src="js/app.js?v=8cc26dcf"></script>
+<script type="module" src="js/app.js?v=96116ee0"></script>
 </head>
 <body>
 <main>
   <svg id="scene" class="scene needs-position" viewBox="0 0 480 320" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></svg>
+  <p id="demo" class="demo" hidden><span lang="fr">Démonstration : ce n’est pas la météo réelle.</span><span lang="en">Demonstration: this is not the real weather.</span></p>
 
   <section class="now" aria-live="polite">
     <div class="top-line">

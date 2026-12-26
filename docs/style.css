@@ -9,6 +9,7 @@
 :root {
   --paper: #eef3f2; --ink: #12313f; --soft: #4b6572; --line: #c5d3d5; --wash: #dde8e8;
   --accent: #c23c12; --sky-top: #6fb0cb; --sky-low: #e9f1ea; --glow: #fff3c4;
+  --storm-top: #46596a; --storm-low: #a9b7ba; --bank: #35475a; --murk: #2b4653; --mist: #e3eaea;
   --sea-far: #7fb3c1; --sea-mid: #3f7f94; --sea-near: #1f5a70;
   --panel-a: #2b3340; --panel-b: #465060; --navy: #18213f; --blue: #2f5fe0; --edge: #56679a; --window: #dcecf4;
   color-scheme: light;
@@ -16,6 +17,7 @@
 [data-light='twilight'] {
   --paper: #33355c; --ink: #fbeee4; --soft: #cbc3d6; --line: #575985; --wash: #3e406b;
   --accent: #ffa27a; --sky-top: #4a4b82; --sky-low: #f3a587; --glow: #ffd9a8;
+  --storm-top: #27284a; --storm-low: #9a7384; --bank: #1f203f; --murk: #1b1b38; --mist: #a78fa6;
   --sea-far: #8a6f94; --sea-mid: #4a4577; --sea-near: #2b2c55;
   --panel-a: #24233f; --panel-b: #4d4668; --navy: #191a3a; --blue: #4a5fd0; --edge: #a98ba0; --window: #ffdf9a;
   color-scheme: dark;
@@ -23,6 +25,7 @@
 [data-light='night'] {
   --paper: #0e2436; --ink: #e6f0f0; --soft: #9fb7c1; --line: #28465a; --wash: #15304a;
   --accent: #ff8a5c; --sky-top: #0a1a2a; --sky-low: #24586a; --glow: #3f7f8a;
+  --storm-top: #060d16; --storm-low: #20384a; --bank: #03080f; --murk: #050d16; --mist: #3a5362;
   --sea-far: #1c4a5c; --sea-mid: #123547; --sea-near: #0b2333;
   --panel-a: #1b2836; --panel-b: #344656; --navy: #0c152b; --blue: #2b55c4; --edge: #4c6b86; --window: #ffd98c;
   color-scheme: dark;
@@ -65,8 +68,42 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .clouds { fill: #fff; opacity: .5; }
 [data-light='twilight'] .clouds { fill: #ffd2bd; opacity: .3; }
 [data-light='night'] .clouds { fill: #6d8b99; opacity: .28; }
-.rain { stroke: #fff; stroke-opacity: .5; stroke-width: 1; animation: fall 1.1s linear infinite; }
-.snow { fill: #fff; opacity: .85; animation: fall 9s linear infinite; }
+.rain, .snow { fill: none; stroke: #fff; stroke-linecap: round; animation: fall 1s linear infinite; }
+.rain { stroke: #dcebf2; }
+.storm-top { stop-color: var(--storm-top); }
+.storm-low { stop-color: var(--storm-low); }
+.bank-top { stop-color: var(--bank); }
+.bank-low { stop-color: var(--bank); stop-opacity: .3; }
+.bank { animation: drift 90s linear infinite; }
+.bank.back { opacity: .4; animation-duration: 140s; }
+.bank.middle { opacity: .6; }
+.bank.front { opacity: .85; animation-duration: 60s; }
+.mist-in { stop-color: var(--mist); stop-opacity: .9; }
+.mist-out { stop-color: var(--mist); stop-opacity: 0; }
+.veil { fill: var(--mist); }
+.fog ellipse { animation: mist 30s ease-in-out infinite alternate; }
+@keyframes mist { from { transform: translateX(-90px); } to { transform: translateX(90px); } }
+.murk { fill: var(--murk); }
+.whitecap { fill: #f4fafb; }
+.spray circle { fill: #fff; opacity: 0; animation: spray 9s ease-out infinite; }
+@keyframes spray {
+  0%, 44% { transform: translate(0, 0) scale(.5); opacity: 0; }
+  47% { opacity: .95; }
+  56% { transform: translate(var(--x), var(--y)) scale(1); opacity: .8; }
+  68%, 100% { transform: translate(var(--back), 26px) scale(.7); opacity: 0; }
+}
+.spindrift path { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linecap: round; opacity: .35; animation: blow 1.5s linear infinite; }
+@keyframes blow { to { transform: translateX(-660px); } }
+.lightning { opacity: 0; animation: lightning 11s linear infinite 2s; }
+.lightning.second { animation-duration: 17s; animation-delay: 7s; }
+.flash { fill: #dfe4ff; opacity: .45; }
+.bolt, .bolt-glow, .bolt-branch { fill: none; stroke: #fff; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2; }
+.bolt-glow { stroke: #b9c4ff; stroke-width: 9; opacity: .4; }
+.bolt-branch { stroke-width: 1; opacity: .8; }
+/* One flash and its afterglow every few seconds: never fast enough to be harmful. */
+@keyframes lightning { 0% { opacity: 0; } .8% { opacity: 1; } 2.5% { opacity: .55; } 4% { opacity: .75; } 9%, 100% { opacity: 0; } }
+.gloomy { --window: #ffdf9a; }
+.demo { padding: 8px 36px; background: var(--accent); color: var(--paper); font-size: .9375rem; font-weight: 600; }
 .aurora { animation: aurora 9s ease-in-out infinite alternate; }
 .wave { animation: drift 9s linear infinite; }
 .wave.far { --water: var(--sea-far); animation-duration: 16s; }
@@ -74,13 +111,13 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .wave.near { --water: var(--sea-near); animation-duration: 8s; }
 .water { fill: var(--water); }
 .crest { fill: none; stroke: #fff; stroke-opacity: .22; stroke-width: 1; }
-.foam { fill: #fff; opacity: .6; }
+.foam { fill: #fff; }
 .glitter path { stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; opacity: .8; animation: glitter 3.2s ease-in-out infinite alternate; }
 @keyframes glitter { from { opacity: .1; } to { opacity: .85; } }
-.bob { transform-origin: 240px 250px; animation: bob 5.5s ease-in-out infinite alternate; }
+.bob { transform-origin: 240px 250px; animation: bob 4.5s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: translateX(calc(-1 * var(--shift))); } }
 @keyframes bob { from { transform: translateY(var(--heave)) rotate(calc(-1 * var(--roll))); } to { transform: translateY(calc(-1 * var(--heave))) rotate(var(--roll)); } }
-@keyframes fall { to { transform: translateY(320px); } }
+@keyframes fall { to { transform: translate(var(--dx), 320px); } }
 @keyframes aurora { from { transform: translateX(-14px); opacity: .6; } to { transform: translateX(14px); opacity: 1; } }
 
 /* Ship */
@@ -108,7 +145,7 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .mullion { stroke: var(--navy); stroke-width: .16; }
 .aerial { stroke: var(--navy); stroke-width: .2; fill: none; }
 .livery { font: 700 1.9px 'Familjen Grotesk', sans-serif; fill: #f4592b; }
-[data-light='night'] .scene .window, [data-light='twilight'] .scene .window { filter: drop-shadow(0 0 .5px #ffc65c); }
+[data-light='night'] .scene .window, .scene.gloomy .window, [data-light='twilight'] .scene .window { filter: drop-shadow(0 0 .5px #ffc65c); }
 
 /* The technical drawing keeps daylight colours on a light sheet. */
 .blueprint {
@@ -288,6 +325,7 @@ output small { display: block; font-size: .8125rem; color: var(--soft); }
   .chart { order: -1; position: relative; height: 60vh; height: 60svh; min-height: 360px; }
   main { width: 100%; }
   section, footer { margin-left: 20px; margin-right: 20px; }
+  .demo { padding: 8px 20px; }
   .figures dd { font-size: 1.4375rem; }
   .region.sea { font-size: .8125rem; }
   #map .maplibregl-ctrl-bottom-left { left: auto; right: 16px; bottom: 78px; }
@@ -306,6 +344,8 @@ output small { display: block; font-size: .8125rem; color: var(--soft); }
 }
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
-  .wave, .bob, .rain, .snow, .aurora, .glitter path { animation: none; }
+  .scene * { animation: none !important; }
+  .lightning.first { opacity: .8; }
+  .lightning .flash { display: none; }
   .fresh .vessel::before { display: none; }
 }

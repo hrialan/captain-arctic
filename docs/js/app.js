@@ -10,6 +10,7 @@ import {
 } from './geo.js';
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
+import { DEMOS } from './weather-effects.js';
 import { WindLayer } from './wind.js';
 
 const TRACK_URL = 'https://raw.githubusercontent.com/hrialan/captain-arctic/data/track.json';
@@ -174,11 +175,12 @@ function renderLight() {
   $('light-text').textContent = text;
   sunChart($('sun'), curve, start);
 
-  const w = state.weather;
+  const w = state.weather, demo = DEMOS[new URLSearchParams(location.search).get('demo')];
+  $('demo').hidden = !demo;
   drawScene($('scene'), {
     altitude, rising: curve[73] > curve[71],
-    weather: w && { clouds: w.current.cloud_cover, code: w.current.weather_code, wave: w.wave },
-    aurora: w && p.lat > 60 && altitude < -8 && w.current.cloud_cover < 70 && state.kp >= 2,
+    weather: demo ?? (w && { clouds: w.current.cloud_cover, code: w.current.weather_code, wave: w.wave, wind: w.current.wind_speed_10m, gust: w.current.wind_gusts_10m }),
+    aurora: !demo && w && p.lat > 60 && altitude < -8 && w.current.cloud_cover < 70 && state.kp >= 2,
   });
 }
 

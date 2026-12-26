@@ -44,6 +44,7 @@ The `data` branch holds the history of the voyage. Do not delete it.
 | `docs/js/app.js` | Page logic: position, weather, map and replay |
 | `docs/js/voyage.js` | Estimated position, route to the Arctic and logbook |
 | `docs/js/ship.js`, `scene.js` | Drawing of the ship and its animated scene |
+| `docs/js/weather-effects.js` | Storm, rain, snow, fog and lightning of the scene. Preview with `?demo=storm`, `thunder`, `blizzard` or `fog` |
 | `docs/js/i18n.js` | English and French |
 | `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
 | `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
