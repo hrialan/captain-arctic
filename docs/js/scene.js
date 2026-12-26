@@ -1,6 +1,6 @@
 // The ship in the light, sea and sky it is probably living right now.
 import { el, layer, patch, slidingLayer, svgEl } from './dom.js';
-import { drawShip } from './ship.js';
+import { drawLights, drawShip } from './ship.js';
 import { fog, lightning, mood, precipitation, spindrift, spray, stormSky } from './weather-effects.js';
 
 const W = 480, H = 320, SEA = 252, SCALE = 4.55, SHIP_X = 80;
@@ -146,8 +146,9 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
   const height = weather?.wave ?? 1;
   const swell = Math.max(1.5, Math.min(32, (height / 2) * SCALE * 1.2)); // about the scale of the ship
   const rough = Math.min(1, height / 6);
+  const lit = altitude < 0 || m.overcast > 0.6 || m.fog > 0.3; // from sunset to sunrise, and whenever the view is poor
   const place = `translate(${SHIP_X} ${(SEA + 6 + Math.min(1, height / 6) * 10).toFixed(1)}) scale(${SCALE})`;
-  const ship = layer('', svgEl('g', { transform: place }, drawShip('scene')));
+  const ship = layer('', svgEl('g', { transform: place }, drawShip('scene'), ...(lit ? [drawLights('lights')] : [])));
   const { heave, pitch, heavePhase, pitchPhase } = motion(swell * 0.75);
   const tip = { angle: pitch.toFixed(2), phase: pitchPhase.toFixed(3) };
   // A second, slower swing keeps the motion from looking like clockwork.
@@ -157,7 +158,7 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
   box.style.setProperty('--period', `${PERIOD}s`);
 
   const mirror = svgEl('g', { mask: 'url(#mirror-mask)', opacity: Math.max(0, 1 - height / 3.5).toFixed(2) },
-    svgEl('g', { filter: 'url(#ripple)' }, svgEl('g', { transform: `translate(${SHIP_X} ${SEA + 8}) scale(${SCALE} ${-SCALE * 0.36})` }, drawShip('mirror'))));
+    svgEl('g', { filter: 'url(#ripple)' }, svgEl('g', { transform: `translate(${SHIP_X} ${SEA + 8}) scale(${SCALE} ${-SCALE * 0.36})` }, drawShip('mirror'), ...(lit ? [drawLights('lights-mirror')] : []))));
   const glitter = [0, 1, 2].map(() => svgEl('g', { opacity: clear.toFixed(2) }));
   if (sunUp) {
     for (let i = 0; i < 26; i++) {

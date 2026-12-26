@@ -2,7 +2,9 @@ name: Collect positions
 
 on:
   schedule:
-    - cron: '17 */3 * * *' # every 3 hours, UTC
+    # Every 3 hours from midnight, in local time. Not on the hour itself, when GitHub delays or drops runs.
+    - cron: '7 */3 * * *'
+      timezone: Europe/Paris
   workflow_dispatch:
   push:
     branches: [main]

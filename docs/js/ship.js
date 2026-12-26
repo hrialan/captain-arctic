@@ -32,6 +32,24 @@ function drawWing([x, top, joint], id) {
   return g;
 }
 
+/**
+ * Navigation lights, as seen from starboard on a ship of more than 50 m: one white light forward, a higher
+ * one aft, green on this side, white at the stern. They are steady: a ship at sea does not blink.
+ */
+const LIGHTS = [[60.6, -20.7, 'white', 8], [16.3, TOP - 0.4, 'white', 8], [57.9, -12.4, 'green', 7], [0.5, -8.2, 'white', 6]];
+
+export function drawLights(id) {
+  const g = svgEl('g', { class: 'lights' });
+  for (const color of ['white', 'green']) {
+    const stop = (offset, opacity) => svgEl('stop', { offset, 'stop-opacity': opacity, class: `lamp-${color}` });
+    g.append(svgEl('radialGradient', { id: `${id}-${color}` }, stop(0, 0.95), stop(0.18, 0.5), stop(0.5, 0.14), stop(1, 0)));
+  }
+  for (const [cx, cy, color, r] of LIGHTS) {
+    g.append(svgEl('circle', { cx, cy, r, fill: `url(#${id}-${color})` }), svgEl('circle', { cx, cy, r: 0.55, class: `lamp-${color}` }));
+  }
+  return g;
+}
+
 /** id: unique prefix for the gradients of this drawing. */
 export function drawShip(id) {
   const g = svgEl('g', { class: 'ship' });
