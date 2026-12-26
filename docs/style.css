@@ -143,11 +143,20 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .progress .stop.last span { left: auto; right: -4px; transform: none; }
 .progress .stop.above span { top: -30px; }
 .progress .stop.next span { color: var(--ink); font-weight: 600; }
-.contrast { padding: 14px 16px; border-radius: 6px; background: var(--wash); }
+.contrast, .conditions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.contrast { margin-top: 12px; border-radius: 6px; background: var(--wash); }
+.contrast div { padding: 14px 16px; }
+.contrast div + div { border-left: 2px solid var(--paper); }
+.contrast dd, .conditions dd { font-size: 1.625rem; line-height: 1.2; font-weight: 600; }
+.contrast small, .conditions small { display: block; margin-top: 2px; font-size: .9375rem; font-weight: 400; color: var(--soft); }
+.contrast + .note { margin-top: 12px; }
+.conditions { gap: 16px; margin: 22px 0 28px; }
 
 /* Weather */
-.wind { display: grid; grid-template-columns: 124px 1fr; gap: 20px; align-items: center; margin: 14px 0 18px; }
-.rose { width: 124px; height: 124px; }
+.wind { display: grid; grid-template-columns: 148px 1fr; gap: 20px; align-items: center; margin: 14px 0 18px; }
+.rose { width: 148px; height: 148px; }
+.rose-ring { fill: var(--wash); }
+.rose-wings { stroke: var(--paper); stroke-width: 1.6; }
 .rose text { font: 600 11px 'Familjen Grotesk', sans-serif; fill: var(--soft); }
 .tick { stroke: var(--soft); stroke-width: 1; }
 .rose-hull { fill: var(--ink); }
@@ -160,6 +169,7 @@ figcaption strong { color: var(--ink); font-weight: 600; }
 .plot text, .sun-chart text { font: 400 11px 'Familjen Grotesk', sans-serif; fill: var(--soft); }
 .grid { stroke: var(--line); stroke-width: .75; }
 .dark-hours { fill: var(--wash); }
+.area { fill: var(--accent); opacity: .1; }
 .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .line.main { stroke: var(--accent); }
 .line.second { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 1 4; }
@@ -178,24 +188,32 @@ th:first-child, td:first-child { text-align: left; }
 
 .sun-chart { display: block; width: 100%; margin-top: 12px; overflow: visible; }
 .horizon { stroke: var(--soft); stroke-width: 1; }
-.sun-path { fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.sun-day { fill: #f2a93b; opacity: .28; }
+.sun-night { fill: var(--sea-near); opacity: .32; }
+.sun-path { fill: none; stroke: var(--soft); stroke-width: 1.5; }
+.sun-line { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 1 4; }
+.sun-chart .sun-time { font-weight: 600; fill: var(--ink); }
 .sun-now { fill: #f2a93b; stroke: var(--paper); stroke-width: 2; }
 .sun-now.down { fill: var(--paper); stroke: var(--ink); }
 
 /* Lists */
 .log { list-style: none; padding: 0; margin-top: 12px; }
 .log button {
-  display: grid; grid-template-columns: 5.6em 1fr; width: 100%; padding: 11px 0; text-align: left;
+  display: grid; grid-template-columns: 5.6em 1fr auto; align-items: center; column-gap: 8px; width: 100%; min-height: 48px; padding: 9px 0; text-align: left;
   background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: inherit; font-weight: 400;
 }
 .log button:hover strong { color: var(--accent); }
-.log time { color: var(--soft); font-size: .9375rem; line-height: 1.6; }
+.log time { color: var(--soft); font-size: .9375rem; }
+.trace { width: 44px; height: 44px; }
+.trace path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.trace circle { fill: var(--ink); }
 .log strong { font-weight: 600; }
 .log small { display: block; font-size: .9375rem; color: var(--soft); }
 .expeditions { list-style: none; padding: 0; margin-bottom: 14px; }
-.expeditions li { border-top: 1px solid var(--line); padding: 10px 0; }
+.expeditions li { display: grid; grid-template-columns: 8.4em 1fr; border-top: 1px solid var(--line); padding: 10px 0; }
+.expeditions time { font-variant-numeric: tabular-nums; }
+.expeditions small { display: block; color: var(--soft); font-size: .9375rem; }
 .expeditions strong { display: block; font-weight: 600; }
-.expeditions span { color: var(--soft); font-size: .9375rem; }
 .facts { margin-top: 18px; }
 .facts div { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 7px 0; }
 footer p + p { margin-top: 8px; }
@@ -214,8 +232,21 @@ button { font: inherit; font-weight: 600; border: 0; border-radius: 5px; cursor:
 .place.goal::before { width: 11px; height: 11px; background: none; border: 2.5px solid var(--map-route); }
 .place.line-name::before { display: none; }
 .place.line-name { opacity: .75; }
+.region { color: var(--map-ink); font: italic 500 .9375rem/1.1 'Familjen Grotesk', sans-serif; letter-spacing: .06em; opacity: .5; pointer-events: none; white-space: nowrap; }
+.region.land { font-style: normal; font-size: .8125rem; letter-spacing: .02em; }
+#map .maplibregl-ctrl-top-right { top: 20px; right: 20px; }
+#map .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 0; }
+#map .maplibregl-ctrl-group { background: var(--paper); border-radius: 8px; box-shadow: none; overflow: hidden; }
+#map .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+#map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+#map .maplibregl-ctrl-group button:hover { background: var(--wash); }
+html:not([data-light='day']) #map .maplibregl-ctrl-icon { filter: invert(1); }
+#map .maplibregl-ctrl-bottom-left { left: 24px; bottom: 88px; }
+#map .maplibregl-ctrl-scale { margin: 0; padding: 0 0 3px; background: none; border: 0; border-bottom: 2px solid var(--map-ink); color: var(--map-ink); font: 600 .8125rem/1 'Familjen Grotesk', sans-serif; }
+.fresh .vessel:not(.ghost)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--map-route); animation: pulse 2.6s ease-out infinite; }
+@keyframes pulse { from { transform: scale(.35); opacity: .6; } to { transform: scale(1.7); opacity: 0; } }
 .vessel { width: 24px; height: 24px; pointer-events: none; }
-.vessel svg, .mini-ship svg { display: block; overflow: visible; }
+.vessel svg, .mini-ship svg { position: relative; display: block; overflow: visible; }
 .pointer, .spot { fill: var(--map-route); stroke: var(--map-halo); stroke-width: 1.6; paint-order: stroke; }
 .vessel.ghost .spot { fill: var(--map-halo); stroke: var(--map-route); stroke-width: 2; }
 .vessel.ghost .pointer { stroke-width: 0; }
@@ -241,7 +272,8 @@ button { font: inherit; font-weight: 600; border: 0; border-radius: 5px; cursor:
 #play { min-width: 96px; min-height: 40px; background: var(--ink); color: var(--paper); }
 #play:hover { background: var(--accent); }
 input[type='range'] { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
-output { min-width: 8.5em; text-align: right; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+output { min-width: 7.5em; text-align: right; line-height: 1.25; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+output small { display: block; font-size: .8125rem; color: var(--soft); }
 
 @media (max-width: 860px) {
   body { display: flex; flex-direction: column; }
@@ -249,6 +281,11 @@ output { min-width: 8.5em; text-align: right; font-size: .9375rem; font-variant-
   main { width: 100%; }
   section, footer { margin-left: 20px; margin-right: 20px; }
   .figures dd { font-size: 1.4375rem; }
+  .region.sea { font-size: .8125rem; }
+  #map .maplibregl-ctrl-bottom-left { left: 16px; bottom: 78px; }
+  .rose { width: 128px; height: 128px; }
+  .wind { grid-template-columns: 128px 1fr; gap: 16px; }
+  .contrast dd, .conditions dd { font-size: 1.4375rem; }
   .views { top: 12px; left: 12px; }
   .views button { min-height: 44px; padding: 0 12px; }
   .replay { left: 12px; right: 12px; bottom: 12px; gap: 10px; padding: 6px 12px 6px 6px; }
@@ -261,4 +298,5 @@ output { min-width: 8.5em; text-align: right; font-size: .9375rem; font-variant-
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
   .wave, .bob, .rain, .snow, .aurora, .glitter path { animation: none; }
+  .fresh .vessel::before { display: none; }
 }

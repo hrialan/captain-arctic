@@ -8,11 +8,12 @@ import {
   pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom,
 } from './geo.js';
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
-import { loadWind, WindLayer } from './wind.js';
+import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
+import { WindLayer } from './wind.js';
 
 const TRACK_URL = 'https://raw.githubusercontent.com/hrialan/captain-arctic/data/track.json';
+const WEATHER_URL = TRACK_URL.replace('track', 'weather');
 const FIRST_TRIP = ['2027-03-02', 'Tromsø']; // first departure of the published calendar
-const TROMSO = { lat: 69.65, lon: 18.96 };
 const SILENCE_S = 3 * 3600; // beyond this gap, the route between two points is a guess
 const now = () => Date.now() / 1000;
 const isNum = (v) => typeof v === 'number';
@@ -24,13 +25,17 @@ const MAP_COLORS = {
   twilight: { sea: ['#7a7bb0', '#666aa3', '#5b5f99', '#51558e', '#474b83', '#3e4278', '#36396d', '#2f3263'], land: '#a596b8', ice: '#e9d9de', shore: '#c4b2cb', night: '#101230', shade: 0.35, route: '#ffb08c', ink: '#fff6ef', space: '#1f2145', wind: '#ffe3d3' },
   night: { sea: ['#2f6a80', '#255a70', '#204f65', '#1b455a', '#173b50', '#133246', '#0f293c', '#0c2233'], land: '#4a7380', ice: '#b7ccd2', shore: '#7ba3ae', night: '#030c15', shade: 0.35, route: '#ff8a5c', ink: '#f2f9f8', space: '#071420', wind: '#bfe6ea' },
 };
+const REGIONS = [
+  ['Océan Indien', -33.5, 52, 'sea'], ['Atlantique Sud', -22, -14, 'sea'], ['Atlantique Nord', 36, -36, 'sea'], ['Mer de Norvège', 67, 1, 'sea'], ['Mer de Barents', 74.5, 38, 'sea'], ['Mer du Groenland', 77, -4, 'sea'],
+  ['Madagascar', -19.2, 46.7, 'land'], ['Afrique du Sud', -30.3, 23, 'land'], ['Mozambique', -14.5, 37.5, 'land'], ['Groenland', 73, -40, 'land'], ['Islande', 64.9, -18.6, 'land'], ['Norvège', 61.3, 9, 'land'], ['Sénégal', 14.6, -14.2, 'land'],
+];
 const DEPTHS = [200, 1000, 2000, 3000, 4000, 5000, 6000];
 const PLACES = [
   ['Port-Louis', -20.15, 57.49], ['Durban', -29.87, 31.05], ['Le Cap', -33.9, 18.43], ['Dakar', 14.68, -17.42], ['Brest', 48.38, -4.49],
   ['Tromsø', 69.65, 18.96], ['Longyearbyen', 78.23, 15.6], ['Constable Point', 70.75, -22.65],
 ];
 
-const state = { points: [], last: null, voyage: null, guess: null, weather: null, kp: null, weatherKey: null, depth: null };
+const state = { points: [], last: null, voyage: null, guess: null, weather: null, kp: null, depth: null };
 let map, vessel, logo, ghost, ghostLabel, wind, light = 'day';
 
 async function getJson(url) {
@@ -72,19 +77,20 @@ function renderNow(checked) {
   if (!still && last.cog !== null) add(stale ? 'Dernier cap' : 'Cap', `${last.cog}° ${compassShort(last.cog)}`);
   if (!still) {
     const nm = sailedNm([...points.slice(start), last]);
-    add(`Parcourus depuis le ${date(points[start].t, { day: 'numeric', month: 'short' })}`, `${nf(nm)} milles`, `${nf(nm * 1.852)} km${stale ? ', avant le silence' : ''}`);
+    add(`Depuis le ${date(points[start].t, { day: 'numeric', month: 'short' })}`, `${nf(nm)} milles`, `${nf(nm * 1.852)} km${stale ? ', avant le silence' : ''}`);
   }
   if (port && !arrived) {
     const nm = distanceNm(here(), port);
     add(`${port.name} à vol d’oiseau`, `${guess ? '≈ ' : ''}${nf(nm)} milles`, `${nf(nm * 1.852)} km`);
     const eta = parseEta(voyage.eta, last.t);
-    if (eta) add('Arrivée annoncée', date(eta, { day: 'numeric', month: 'short' }), `vers ${date(eta, { hour: '2-digit', minute: '2-digit' })}, à ton heure`);
+    if (eta) add('Arrivée annoncée', date(eta, { day: 'numeric', month: 'short' }), `vers ${date(eta, { hour: '2-digit', minute: '2-digit' })} (votre heure)`);
   }
   if (state.depth) {
     const [min, max] = depthBand(here(), state.depth);
     add('Fond sous la coque', !min ? 'moins de 200 m' : max ? `${nf(min)} à ${nf(max)} m` : 'plus de 6 000 m');
   }
   add('Dernière position', formatPosition(last), null, 'wide');
+  document.body.classList.toggle('fresh', !stale);
   $('figures').replaceChildren(...figures.map(([k, v, sub, c]) => {
     const div = el('div', null, c), dd = el('dd', v);
     if (sub) dd.append(el('small', sub));
@@ -148,7 +154,7 @@ function renderLight() {
   };
   const clock = (up) => {
     const c = cross(up);
-    return c ? `vers ${date(c, { hour: '2-digit', minute: '2-digit' })}, à ton heure` : 'dans moins de 12 heures';
+    return c ? `vers ${date(c, { hour: '2-digit', minute: '2-digit' })} (votre heure)` : 'dans moins de 12 heures';
   };
   let text;
   if (min > -0.8) text = 'Le soleil de minuit : il ne se couche pas.';
@@ -156,7 +162,7 @@ function renderLight() {
   else if (light === 'day') text = `Il fait jour. Le soleil se couche ${clock(false)}.`;
   else text = `${light === 'night' ? 'Il fait nuit' : 'C’est le crépuscule'}. Le soleil se lève ${clock(true)}.`;
   $('light-text').textContent = text;
-  sunChart($('sun'), curve, altitude);
+  sunChart($('sun'), curve, start);
 
   const w = state.weather;
   drawScene($('scene'), {
@@ -174,26 +180,42 @@ const SKY = [
 ];
 const sky = (code) => SKY.find(([max]) => code <= max)?.[1] ?? '';
 
+let weatherRequest = null;
+
+/** Weather collected once for everyone, or asked directly when that copy is missing, old or too far. */
+function loadWeather() {
+  const key = `${state.last.t}/${Math.floor(now() / 1800)}`; // at most every 30 minutes per position
+  if (weatherRequest?.key === key) return weatherRequest.promise;
+  const p = here();
+  const promise = getJson(WEATHER_URL)
+    .then((w) => {
+      if (now() - w.at > 12 * 3600 || distanceNm(w, p) > 150) throw new Error('weather copy out of date');
+      return w;
+    })
+    .catch(() => fetchForecast(p, getJson));
+  weatherRequest = { key, promise };
+  promise.catch(() => { weatherRequest = null; }); // ask again next time
+  return promise;
+}
+
+const SEA_STATES = [[0.1, 'mer calme'], [0.5, 'mer belle'], [1.25, 'mer peu agitée'], [2.5, 'mer agitée'], [4, 'mer forte'], [6, 'mer très forte'], [9, 'mer grosse'], [14, 'mer très grosse']];
+const seaState = (h) => SEA_STATES.find(([max]) => h <= max)?.[1] ?? 'mer énorme';
+
 async function renderWeather() {
   const { last, guess } = state, p = here();
-  const at = `latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}`;
-  const span = '&forecast_days=3&timeformat=unixtime';
-  const [w, m, k] = await Promise.allSettled([
-    getJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)},${TROMSO.lat}&longitude=${p.lon.toFixed(2)},${TROMSO.lon}${span}&wind_speed_unit=kn&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m`),
-    getJson(`https://marine-api.open-meteo.com/v1/marine?${at}${span}&current=wave_height,sea_surface_temperature&hourly=wave_height`),
-    getJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json'),
-  ]);
   $('weather-where').textContent = guess ? 'En ce moment, là où le navire devrait être.'
     : now() - last.t > SILENCE_S && !isStill(last) ? 'En ce moment, au dernier point connu. Le navire a avancé depuis.' : 'En ce moment, à la position du navire.';
-  if (w.status === 'rejected') {
-    $('weather').replaceChildren(el('p', 'La météo ne répond pas. Recharge la page dans quelques minutes.'));
-    return false;
+  let w;
+  try {
+    w = await loadWeather();
+  } catch (e) {
+    console.error(e);
+    $('weather').replaceChildren(el('p', 'La météo est momentanément indisponible.'));
+    return;
   }
-  const [ship, tromso] = w.value;
-  const c = ship.current, h = ship.hourly;
-  const sea = m.status === 'fulfilled' ? m.value : null;
-  const wave = sea?.current.wave_height;
-  state.kp = k.status === 'fulfilled' ? k.value.at(-1)?.estimated_kp ?? null : null;
+  const c = atHour(w.ship, now()), h = w.ship;
+  const sea = w.sea && atHour(w.sea, now()), wave = sea?.wave_height;
+  state.kp = w.kp;
   state.weather = { current: c, wave: isNum(wave) ? wave : undefined };
 
   const course = isStill(last) ? null : guess?.cog ?? last.cog;
@@ -202,14 +224,21 @@ async function renderWeather() {
   text.append(el('strong', `${nf(c.wind_speed_10m)} nœuds`));
   text.append(el('span', `${force.name[0].toUpperCase()}${force.name.slice(1)}, force ${force.force}. Vent ${windFrom(c.wind_direction_10m)}${course !== null ? `, ${pointOfSail(c.wind_direction_10m, course)}` : ''}.`));
   row.append(windRose(c.wind_direction_10m, course), text);
-  const facts = el('p', `${nf(c.temperature_2m)} °C, ${sky(c.weather_code)}.` +
-    (isNum(wave) ? ` Vagues de ${nf(wave, 1)} m.` : '') +
-    (isNum(sea?.current.sea_surface_temperature) ? ` Eau à ${nf(sea.current.sea_surface_temperature)} °C.` : ''));
+  const facts = el('dl', null, 'conditions');
+  const condition = (label, value, sub) => {
+    const div = el('div'), dd = el('dd', value);
+    if (sub) dd.append(el('small', sub));
+    div.append(el('dt', label), dd);
+    facts.append(div);
+  };
+  condition('Air', `${nf(c.temperature_2m)} °C`, sky(c.weather_code));
+  if (isNum(wave)) condition('Vagues', `${nf(wave, 1)} m`, seaState(wave));
+  if (isNum(sea?.sea_surface_temperature)) condition('Eau', `${nf(sea.sea_surface_temperature)} °C`, 'en surface');
 
   const first = Math.max(0, h.time.findIndex((t) => t > now() - 3600));
   const cut = (list) => list.slice(first, first + 49);
   const times = cut(h.time);
-  const waves = times.map((t) => sea?.hourly.wave_height[sea.hourly.time.indexOf(t)] ?? null);
+  const waves = times.map((t) => w.sea?.wave_height[w.sea.time.indexOf(t)] ?? null);
   const dark = (t) => sunAltitude(t, p) < -0.8;
   const parts = [row, facts, timeChart({
     title: 'Vent, prochaines 48 h', unit: 'nœuds', times, night: dark, floor: 15, height: 168, arrows: cut(h.wind_direction_10m),
@@ -236,13 +265,18 @@ async function renderWeather() {
   parts.push(details);
   $('weather').replaceChildren(...parts);
 
-  const cold = tromso?.current;
-  $('arctic-weather').hidden = !cold;
-  if (cold) {
-    const alt = sunAltitude(now(), TROMSO), noon = Math.max(...Array.from({ length: 48 }, (_, i) => sunAltitude(now() + i * 1800, TROMSO)));
-    const ambiance = noon < -0.8 ? 'en pleine nuit polaire' : alt > -0.8 ? 'il y fait jour' : 'il y fait nuit';
-    $('arctic-weather').textContent = `À Tromsø en ce moment : ${nf(cold.temperature_2m)} °C, ${sky(cold.weather_code)}, ${ambiance}. À bord : ${nf(c.temperature_2m)} °C.`;
-  }
+  const cold = atHour(w.tromso, now());
+  const alt = sunAltitude(now(), TROMSO), noon = Math.max(...Array.from({ length: 48 }, (_, i) => sunAltitude(now() + i * 1800, TROMSO)));
+  const ambiance = noon < -0.8 ? 'nuit polaire' : alt > -0.8 ? 'il fait jour' : 'il fait nuit';
+  $('arctic-weather').hidden = false;
+  $('arctic-weather').replaceChildren(...[
+    ['À bord', c], ['À Tromsø', cold, ambiance],
+  ].map(([label, v, mood]) => {
+    const div = el('div'), dd = el('dd', `${nf(v.temperature_2m)} °C`);
+    dd.append(el('small', [sky(v.weather_code), mood].filter(Boolean).join(', ')));
+    div.append(el('dt', label), dd);
+    return div;
+  }));
 
   // Northern lights only make sense near the auroral oval.
   $('aurora').hidden = !(p.lat > 60 && isNum(state.kp));
@@ -251,10 +285,22 @@ async function renderWeather() {
       : state.kp >= 2 ? 'elles sont possibles en ce moment' : 'l’activité est faible en ce moment';
     $('aurora').textContent = `Aurores boréales : ${verdict} (indice Kp ${nf(state.kp, 1)} sur 9).`;
   }
-  return true;
+  renderLight();
 }
 
 /* ---------- Logbook ---------- */
+
+/** Small drawing of the path sailed. */
+function trace(points) {
+  const k = Math.cos((points[0].lat * Math.PI) / 180);
+  const xy = points.map((p) => [p.lon * k, -p.lat]);
+  const [xs, ys] = [0, 1].map((i) => xy.map((q) => q[i]));
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, scale = 34 / Math.max(w, h, 1e-6);
+  const at = ([x, y]) => `${(22 + (x - x0 - w / 2) * scale).toFixed(1)} ${(22 + (y - y0 - h / 2) * scale).toFixed(1)}`;
+  const [cx, cy] = at(xy[0]).split(' ');
+  return svgEl('svg', { viewBox: '0 0 44 44', class: 'trace', 'aria-hidden': 'true' },
+    svgEl('path', { d: `M${xy.map(at).join('L')}` }), svgEl('circle', { cx, cy, r: 2.6 }));
+}
 
 function renderLog() {
   const events = logbook(state.points).slice(0, 12);
@@ -267,6 +313,7 @@ function renderLog() {
     what.append(el('strong', e.title));
     if (e.detail) what.append(el('small', e.detail));
     button.append(time, what);
+    if (e.leg) button.append(trace(state.points.slice(e.leg[0], e.leg[1] + 1)));
     button.addEventListener('click', () => goTo(e.index));
     li.append(button);
     return li;
@@ -294,6 +341,11 @@ function routeGeoJson(list) {
 const parallels = [[66.56, 'Cercle polaire'], [23.44, 'Tropique du Cancer'], [0, 'Équateur'], [-23.44, 'Tropique du Capricorne']];
 const parallelLines = collection(parallels.map(([lat]) => line(Array.from({ length: 181 }, (_, i) => [i * 2 - 180, lat]))));
 
+const graticule = collection([
+  ...Array.from({ length: 17 }, (_, i) => line(Array.from({ length: 181 }, (_, k) => [k * 2 - 180, i * 10 - 80]))),
+  ...Array.from({ length: 36 }, (_, i) => line(Array.from({ length: 81 }, (_, k) => [i * 10 - 180, k * 2 - 80]))),
+]);
+
 const depthColor = (c) => ['match', ['get', 'd'], ...DEPTHS.flatMap((d, i) => [d, c.sea[i + 1]]), c.sea[0]];
 
 function paint() {
@@ -311,6 +363,7 @@ function paint() {
   set('ice', 'fill-color', c.ice);
   set('shore', 'line-color', c.shore);
   set('parallels', 'line-color', c.ink);
+  set('graticule', 'line-color', c.ink);
   set('night', 'fill-color', c.night);
   for (const id of ['route', 'gaps', 'guess', 'ahead']) set(id, 'line-color', c.route);
 }
@@ -345,19 +398,20 @@ function createMap() {
     container: 'map', attributionControl: false, minZoom: 0.4, maxZoom: 12, center: lngLat(last), zoom: 3,
     cooperativeGestures: small.matches,
     locale: {
-      'CooperativeGesturesHandler.MobileHelpText': 'Utilise deux doigts pour déplacer la carte',
-      'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer',
+      'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
+      'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'ScaleControl.NauticalMiles': 'milles',
     },
     style: {
       version: 8,
       projection: { type: 'globe' },
       sources: {
-        depth: source(collection([])), land: source('data/land-50m.json'), ice: source('data/ice.json'), parallels: source(parallelLines),
+        depth: source(collection([])), land: source('data/land-50m.json'), ice: source('data/ice.json'), parallels: source(parallelLines), graticule: source(graticule),
         night: source(nightPolygon(now())), route: source(collection([])), guess: source(collection([])), ahead: source(collection([])),
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': c.sea[0] } },
         { id: 'depth', type: 'fill', source: 'depth', layout: { 'fill-sort-key': ['get', 'd'] }, paint: { 'fill-color': depthColor(c) } },
+        { id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': c.ink, 'line-width': 0.6, 'line-opacity': 0.13 } },
         { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': c.land } },
         { id: 'ice', type: 'fill', source: 'ice', paint: { 'fill-color': c.ice } },
         { id: 'shore', type: 'line', source: 'land', paint: { 'line-color': c.shore, 'line-width': 0.8 } },
@@ -371,7 +425,9 @@ function createMap() {
     },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({ unit: 'nautical', maxWidth: 110 }), 'bottom-left');
 
+  for (const [name, lat, lon, kind] of REGIONS) marker(el('div', name, `region ${kind}`)).setLngLat([lon, lat]).addTo(map);
   for (const [name, lat, lon] of PLACES) {
     if (goal?.name !== name) marker(el('div', name, 'place'), { anchor: 'left', offset: [-3, 0] }).setLngLat([lon, lat]).addTo(map);
   }
@@ -434,7 +490,8 @@ function view(name, animate = true) {
 async function startWind() {
   if (calm.matches) return; // a still picture of moving particles says nothing
   try {
-    wind = new WindLayer(map, await loadWind(here()));
+    const w = await loadWeather();
+    wind = new WindLayer(map, w.wind ?? await fetchWindGrid(here(), getJson));
   } catch (e) {
     console.warn(e.message);
     return;
@@ -468,7 +525,7 @@ function showAt(index) {
     else m.remove();
   }
   if (guess) ghost.setRotation(guess.cog);
-  $('when').textContent = date(p.t, DAY_TIME);
+  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', a.sog === null ? '' : a.sog < 0.5 ? 'à l’arrêt' : `${nf(a.sog, 1)} nœuds`));
   return p;
 }
 
@@ -533,9 +590,13 @@ async function renderExpeditions() {
   const today = new Date().toISOString().slice(0, 10);
   const day = (iso, options) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options });
   const items = data.items.filter(([, end]) => end >= today).map(([start, end, title, place]) => {
-    const li = el('li');
-    const when = `du ${day(start, { day: 'numeric', month: 'long' })} au ${day(end, { day: 'numeric', month: 'long', year: 'numeric' })}`;
-    li.append(el('strong', title), el('span', `${start <= today ? 'En ce moment, ' : ''}${place}, ${when}`));
+    const li = el('li'), what = el('span');
+    const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+    const time = el('time', `${day(start, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' })} – ${day(end, { day: 'numeric', month: 'short' })}`);
+    time.dateTime = start;
+    time.append(el('small', start.slice(0, 4)));
+    what.append(el('strong', title), el('small', start <= today ? `${place}, en ce moment` : place));
+    li.append(time, what);
     return li;
   });
   $('expeditions').replaceChildren(...items.slice(0, 4));
@@ -577,19 +638,14 @@ async function refresh() {
     updateMap();
   }
 
-  const key = `${last.t}/${Math.floor(now() / 1800)}`; // weather: at most every 30 minutes per position
-  if (state.weatherKey !== key) {
-    state.weatherKey = key;
-    if (await renderWeather()) renderLight();
-    else state.weatherKey = null;
-  }
+  await renderWeather();
 }
 
 const update = () => refresh().catch((e) => {
   console.error(e);
   if (state.points.length) return; // keep showing the last good data
   $('headline').textContent = 'Position indisponible';
-  $('seen').textContent = 'Les données ne répondent pas. Recharge la page dans quelques minutes.';
+  $('seen').textContent = 'Les données ne répondent pas. Merci de réessayer dans quelques minutes.';
   document.body.classList.add('no-position');
 });
 

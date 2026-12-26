@@ -135,7 +135,7 @@ export function logbook(points) {
         const top = Math.max(...leg.map((q) => q.sog ?? 0));
         const detail = `${Math.round(nm)} milles, ${top.toLocaleString('fr-FR')} nœuds au plus`;
         if (distanceNm(points[rest], p) < 5) {
-          events.push({ index: rest + Math.floor(leg.length / 2), t: points[rest].t, title: from ? `Sortie en mer depuis ${from}` : 'Sortie en mer', detail });
+          events.push({ index: rest + Math.floor(leg.length / 2), t: points[rest].t, title: from ? `Au large de ${from}`.replace('de Le ', 'du ') : 'Sortie en mer', detail, leg: [rest, i] });
         } else {
           events.push({ index: rest, t: points[rest].t, title: from ? `Quitte ${from}` : 'Reprend la mer', detail: null });
           events.push(...passages(leg, rest));

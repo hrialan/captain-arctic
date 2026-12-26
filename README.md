@@ -12,6 +12,8 @@ Une page pour suivre [Captain Arctic](https://selar.cc/fr/pages/the-ship), voili
 
 La position estimée, le trajet jusqu’à Tromsø et le journal de bord sont calculés dans `docs/voyage.js`. Le trajet futur est une supposition.
 
+La météo est récupérée une seule fois par la collecte (`collector/weather.mjs`, fichier `weather.json`) et servie à tous les visiteurs. Si cette copie manque ou date de plus de 12 h, la page interroge Open-Meteo directement.
+
 La branche `data` contient l’historique du voyage : ne pas la supprimer.
 
 ## Installation

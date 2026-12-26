@@ -1,36 +1,6 @@
 // Animated wind on the map: particles carried by a small grid of current winds.
 import { distanceNm } from './geo.js';
 
-const KEY = 'wind-v1';
-const HOURS = 3;
-
-/** Loads a cols x rows grid of wind vectors around a point, cached for a few hours to spare the free API. */
-export async function loadWind(center) {
-  const cols = 7, rows = 5, dLon = 7, dLat = 6;
-  const lon0 = Math.round(center.lon) - (dLon * (cols - 1)) / 2;
-  const lat0 = Math.max(-84, Math.min(84 - dLat * (rows - 1), Math.round(center.lat) - (dLat * (rows - 1)) / 2));
-  const id = `${lon0}/${lat0}/${Math.floor(Date.now() / (HOURS * 3600e3))}`;
-  try {
-    const cached = JSON.parse(localStorage.getItem(KEY));
-    if (cached?.id === id) return cached.grid;
-  } catch { /* storage unavailable: just fetch */ }
-  const lats = [], lons = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    lats.push(lat0 + r * dLat);
-    lons.push(((lon0 + c * dLon + 540) % 360) - 180);
-  }
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`, { signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`wind: HTTP ${res.status}`);
-  const list = await res.json();
-  const uv = list.map(({ current: c }) => {
-    const a = (c.wind_direction_10m * Math.PI) / 180; // where it comes from
-    return [-Math.sin(a) * c.wind_speed_10m, -Math.cos(a) * c.wind_speed_10m];
-  });
-  const grid = { cols, rows, dLon, dLat, lon0, lat0, uv };
-  try { localStorage.setItem(KEY, JSON.stringify({ id, grid })); } catch { /* ignore */ }
-  return grid;
-}
-
 export function sample(g, lon, lat) {
   const x = (lon - g.lon0) / g.dLon, y = (lat - g.lat0) / g.dLat;
   if (x < 0 || y < 0 || x >= g.cols - 1 || y >= g.rows - 1) return null;

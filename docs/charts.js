@@ -48,6 +48,7 @@ export function timeChart({ title, unit, digits = 0, times, lines, night, height
   lines.forEach((l, k) => {
     let d = '';
     l.values.forEach((v, i) => { if (typeof v === 'number') d += `${d ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; });
+    if (k === 0 && l.values.every((v) => typeof v === 'number')) svg.append(svgEl('path', { d: `${d}V${bottom}H${L}z`, class: 'area' }));
     svg.append(svgEl('path', { d, class: `line ${l.className}` }));
     if (lines.length > 1) svg.append(svgEl('text', { x: W - R + 6, y: ends[k] + 3.5 }, l.label));
   });
@@ -92,26 +93,47 @@ export function timeChart({ title, unit, digits = 0, times, lines, night, height
   return figure;
 }
 
-/** Sun height over 24 hours around now. */
-export function sunChart(svg, curve, altitude) {
-  const y = (a) => 62 - a * (a > 0 ? 0.6 : 0.42);
-  const x = (i) => (i / (curve.length - 1)) * 400;
+/** Sun over 24 hours around now. The sine of its height gives the smooth curve the eye expects. */
+export function sunChart(svg, curve, start) {
+  const Y = 62, y = (a) => Y - 52 * Math.sin((a * Math.PI) / 180), step = 400 / (curve.length - 1), x = (i) => i * step;
   const path = curve.map((a, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(a).toFixed(1)}`).join('');
-  svg.replaceChildren(
-    svgEl('path', { d: 'M0 62H400', class: 'horizon' }),
-    svgEl('path', { d: path, class: 'sun-path' }),
-    svgEl('circle', { cx: 200, cy: y(altitude), r: 8, class: altitude > -0.8 ? 'sun-now' : 'sun-now down' }),
-    svgEl('text', { x: 0, y: 118 }, 'il y a 12 h'), svgEl('text', { x: 200, y: 118, 'text-anchor': 'middle' }, 'maintenant'),
-    svgEl('text', { x: 400, y: 118, 'text-anchor': 'end' }, 'dans 12 h'),
+  const area = `${path}L400 ${Y}L0 ${Y}z`;
+  const clip = (id, top, height) => svgEl('clipPath', { id }, svgEl('rect', { x: -10, y: top, width: 420, height }));
+  const parts = [
+    svgEl('defs', {}, clip('above', 0, Y), clip('below', Y, 60)),
+    svgEl('path', { d: area, class: 'sun-day', 'clip-path': 'url(#above)' }), svgEl('path', { d: area, class: 'sun-night', 'clip-path': 'url(#below)' }),
+    svgEl('path', { d: path, class: 'sun-path' }), svgEl('path', { d: `M0 ${Y}H400`, class: 'horizon' }),
+  ];
+  for (let i = 1; i < curve.length; i++) {
+    const up = curve[i - 1] < -0.8 && curve[i] >= -0.8;
+    if (!up && !(curve[i - 1] >= -0.8 && curve[i] < -0.8)) continue;
+    parts.push(svgEl('path', { d: `M${x(i)} ${Y - 4}V${Y + 4}`, class: 'horizon' }));
+    if (x(i) > 24 && x(i) < 376 && Math.abs(x(i) - 200) > 26) { // away from the edges and from the sun itself
+      parts.push(svgEl('text', { x: x(i), y: up ? Y + 17 : Y - 9, 'text-anchor': up ? 'start' : 'start', dx: up ? 4 : 6, class: 'sun-time' }, date(start + i * 600, { hour: '2-digit', minute: '2-digit' })));
+    }
+  }
+  const now = curve[(curve.length - 1) / 2];
+  parts.push(
+    svgEl('path', { d: 'M200 6V118', class: 'sun-line' }),
+    svgEl('circle', { cx: 200, cy: y(now), r: 8, class: now > -0.8 ? 'sun-now' : 'sun-now down' }),
+    svgEl('text', { x: 0, y: 132 }, 'il y a 12 h'), svgEl('text', { x: 200, y: 132, 'text-anchor': 'middle' }, 'maintenant'),
+    svgEl('text', { x: 400, y: 132, 'text-anchor': 'end' }, 'dans 12 h'),
   );
+  svg.replaceChildren(...parts);
 }
 
 /** Wind direction against the ship, north up. */
 export function windRose(windDir, course) {
-  const svg = svgEl('svg', { viewBox: '-58 -58 116 116', class: 'rose', role: 'img', 'aria-label': 'Direction du vent par rapport au navire, nord en haut' });
-  for (let a = 0; a < 360; a += 15) svg.append(svgEl('path', { d: `M0 -44V${a % 90 ? -40 : -36}`, class: 'tick', transform: `rotate(${a})` }));
-  svg.append(svgEl('text', { y: -48, 'text-anchor': 'middle' }, 'N'));
-  if (course !== null) svg.append(svgEl('path', { d: 'M0 -27C6 -18 7 -8 7 2V24H-7V2C-7 -8 -6 -18 0 -27z', class: 'rose-hull', transform: `rotate(${course})` }));
+  const svg = svgEl('svg', { viewBox: '-62 -62 124 124', class: 'rose', role: 'img', 'aria-label': 'Direction du vent par rapport au navire, nord en haut' });
+  svg.append(svgEl('circle', { r: 45, class: 'rose-ring' }));
+  for (let a = 0; a < 360; a += 10) svg.append(svgEl('path', { d: `M0 -45V${a % 90 ? -42 : -38}`, class: 'tick', transform: `rotate(${a})` }));
+  [['N', 0, -50], ['E', 54, 4], ['S', 0, 58], ['O', -54, 4]].forEach(([l, x, y]) => svg.append(svgEl('text', { x, y, 'text-anchor': 'middle' }, l)));
+  if (course !== null) {
+    // Seen from above: the hull and its five wings.
+    svg.append(svgEl('g', { transform: `rotate(${course})` },
+      svgEl('path', { d: 'M0 -28C5 -20 6.5 -11 6.5 -2V25Q0 27.5 -6.5 25V-2C-6.5 -11 -5 -20 0 -28z', class: 'rose-hull' }),
+      svgEl('path', { d: [-12, -4, 4, 12, 20].map((y) => `M-4 ${y}H4`).join(''), class: 'rose-wings' })));
+  }
   svg.append(svgEl('path', { d: 'M0 -31L-6 -44H-1.5V-57H1.5V-44H6z', class: 'rose-wind', transform: `rotate(${windDir})` }));
   return svg;
 }

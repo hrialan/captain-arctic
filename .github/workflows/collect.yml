@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['collector/**', '.github/workflows/collect.yml']
+    paths: ['collector/**', 'docs/forecast.js', 'docs/voyage.js', '.github/workflows/collect.yml']
 
 permissions:
   contents: write
@@ -45,17 +45,15 @@ jobs:
           BARENTSWATCH_CLIENT_SECRET: ${{ secrets.BARENTSWATCH_CLIENT_SECRET }}
         run: node collector/collect.mjs out
 
+      - name: Weather
+        run: node collector/weather.mjs out
+
       - name: Publish
         if: always() && steps.collect.outcome != 'skipped'
         working-directory: out
         run: |
-          git add track.json
-          # Commit when something other than the check time moved, and at least every 2 hours.
-          if git rev-parse -q --verify HEAD >/dev/null; then
-            changed=$(git diff --cached -U0 -- track.json | grep -E '^[+-][^+-]' | grep -vc '"checked"' || true)
-            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-            if [ "$changed" = 0 ] && [ "$age" -lt 7200 ]; then echo "Nothing new"; exit 0; fi
-          fi
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Positions $(date -u +%FT%H:%MZ)"

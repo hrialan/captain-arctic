@@ -50,7 +50,7 @@ test('logbook: outing, departure and passages', () => {
   const p = (h, lat, lon, sog) => ({ t: T + h * 3600, lat, lon, sog, cog: 0 });
   const home = [-20.148, 57.488];
   const log = logbook([p(0, ...home, 0), p(2, -20, 57.3, 9), p(4, ...home, 0), p(20, ...home, 0), p(28, -20.7, 55.5, 10), p(60, -24, 50, 10)]);
-  assert.deepEqual(log.map((e) => e.title), ['Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis', 'Sortie en mer depuis Port-Louis']);
+  assert.deepEqual(log.map((e) => e.title), ['Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis', 'Au large de Port-Louis']);
   assert.ok(logbook([]).length === 0);
 });
 
