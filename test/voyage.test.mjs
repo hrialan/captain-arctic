@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { distanceNm } from '../docs/geo.js';
-import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta } from '../docs/voyage.js';
+import { distanceNm } from '../docs/js/geo.js';
+import { setLang } from '../docs/js/i18n.js';
+import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta } from '../docs/js/voyage.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../docs/data/${f}`, import.meta.url)));
 const T = Date.parse('2026-12-25T02:20:00Z') / 1000;
@@ -51,7 +52,10 @@ test('logbook: outing, departure and passages', () => {
   const home = [-20.148, 57.488];
   const log = logbook([p(0, ...home, 0), p(2, -20, 57.3, 9), p(4, ...home, 0), p(20, ...home, 0), p(28, -20.7, 55.5, 10), p(60, -24, 50, 10)]);
   assert.deepEqual(log.map((e) => e.title), ['Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis', 'Au large de Port-Louis']);
-  assert.ok(logbook([]).length === 0);
+  setLang('en');
+  assert.deepEqual(logbook([p(0, ...home, 0), p(28, -20.7, 55.5, 10)]).map((e) => e.title), ['Passes Réunion', 'Leaves Port Louis']);
+  setLang('fr');
+  assert.equal(logbook([]).length, 0);
 });
 
 test('depth bands and Beaufort', () => {

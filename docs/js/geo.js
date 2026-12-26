@@ -1,4 +1,6 @@
 // Pure helpers: geometry, sun position and wording. No DOM.
+import { tr } from './i18n.js';
+
 const RAD = Math.PI / 180;
 
 export function distanceNm(a, b) {
@@ -46,39 +48,41 @@ export function formatPosition({ lat, lon }) {
   const one = (v, pos, neg) => {
     const min = Math.round(Math.abs(v) * 600) / 10;
     const deg = Math.floor(min / 60);
-    return `${deg}° ${(min - deg * 60).toFixed(1).replace('.', ',')}′ ${v >= 0 ? pos : neg}`;
+    return `${deg}° ${(min - deg * 60).toFixed(1).replace('.', tr(',', '.'))}′ ${v >= 0 ? pos : neg}`;
   };
-  return `${one(lat, 'N', 'S')}, ${one(lon, 'E', 'O')}`;
+  return `${one(lat, 'N', 'S')}, ${one(lon, 'E', tr('O', 'W'))}`;
 }
 
+const POINTS_EN = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const POINTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
-const compass = (deg) => POINTS[Math.round(deg / 45) % 8];
+const compass = (deg) => tr(POINTS, POINTS_EN)[Math.round(deg / 45) % 8];
 
 /** "sud-ouest" -> "SO" */
 export const compassShort = (deg) => compass(deg).split('-').map((w) => w[0].toUpperCase()).join('');
 
 export const windFrom = (deg) => {
   const p = compass(deg);
+  if (tr(false, true)) return `from the ${p}`;
   return /^[eo]/.test(p) ? `d’${p}` : `de ${p}`;
 };
 
 /** How the true wind meets the ship, from its direction and the ship's course. */
 export function pointOfSail(windDir, course) {
   const a = Math.abs(((windDir - course + 540) % 360) - 180);
-  if (a < 35) return 'de face';
-  if (a < 75) return 'de trois quarts avant';
-  if (a < 110) return 'par le travers';
-  if (a < 155) return 'de trois quarts arrière';
-  return 'en poupe';
+  if (a < 35) return tr('de face', 'from ahead');
+  if (a < 75) return tr('de trois quarts avant', 'on the bow');
+  if (a < 110) return tr('par le travers', 'on the beam');
+  if (a < 155) return tr('de trois quarts arrière', 'on the quarter');
+  return tr('en poupe', 'from astern');
 }
 
 export function ago(seconds) {
   const m = Math.max(0, Math.round(seconds / 60));
-  if (m < 2) return 'à l’instant';
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 2) return tr('à l’instant', 'just now');
+  if (m < 60) return tr(`il y a ${m} min`, `${m} min ago`);
   const h = Math.round(m / 60);
-  if (h < 48) return `il y a ${h} h`;
-  return `il y a ${Math.round(h / 24)} jours`;
+  if (h < 48) return tr(`il y a ${h} h`, `${h} h ago`);
+  return tr(`il y a ${Math.round(h / 24)} jours`, `${Math.round(h / 24)} days ago`);
 }
 
 // Ports the crew may type in the AIS "destination" field, which is free text.

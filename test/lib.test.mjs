@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { despike, distanceNm, latestFix, makeFix, mergeTrack, pack, parseBarentsWatch, parseOpenWaters, unpack } from './lib.mjs';
+import { despike, distanceNm, latestFix, makeFix, mergeTrack, pack, parseBarentsWatch, parseOpenWaters, unpack } from '../collector/lib.mjs';
 
 const T = 1800000000;
 const at = (min, lat, lon = 15, src = 'bw') => ({ t: T + min * 60, lat, lon, sog: 8, cog: 0, src });

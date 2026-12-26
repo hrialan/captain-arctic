@@ -2,8 +2,8 @@
 // Usage: node collector/weather.mjs <dir>. Never fails the run: the page can ask for the weather itself.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fetchForecast, fetchWindGrid } from '../docs/forecast.js';
-import { estimate } from '../docs/voyage.js';
+import { fetchForecast, fetchWindGrid } from '../docs/js/forecast.js';
+import { estimate } from '../docs/js/voyage.js';
 import { unpack } from './lib.mjs';
 
 const dir = process.argv[2] ?? 'data';

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ago, findPort, formatPosition, lightAt, nightPolygon, pointOfSail, subsolar, sunAltitude, voyageStart } from '../docs/geo.js';
+import { ago, compassShort, findPort, formatPosition, lightAt, nightPolygon, pointOfSail, subsolar, sunAltitude, voyageStart, windFrom } from '../docs/js/geo.js';
+import { placeName, setLang } from '../docs/js/i18n.js';
 
 const t = (iso) => Date.parse(iso) / 1000;
 
@@ -18,6 +19,17 @@ test('night polygon: its edge has the sun on the horizon, and its pole is dark',
   const ring = nightPolygon(when).geometry.coordinates[0];
   for (const [lon, lat] of ring.slice(0, 180)) assert.ok(Math.abs(sunAltitude(when, { lat, lon })) < 0.01);
   assert.ok(ring.some(([, lat]) => lat === 90));
+});
+
+test('wording in English', () => {
+  setLang('en');
+  assert.equal(formatPosition({ lat: -20.99999, lon: -54.5 }), '21° 0.0′ S, 54° 30.0′ W');
+  assert.equal(compassShort(225), 'SW');
+  assert.equal(windFrom(90), 'from the east');
+  assert.equal(ago(34 * 3600), '34 h ago');
+  assert.equal(placeName('Le Cap'), 'Cape Town');
+  assert.equal(placeName('Tromsø'), 'Tromsø');
+  setLang('fr');
 });
 
 test('wording', () => {

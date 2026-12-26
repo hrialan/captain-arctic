@@ -1,7 +1,8 @@
-import * as maplibregl from './vendor/maplibre-gl.mjs';
+import * as maplibregl from '../vendor/maplibre-gl.mjs';
 import { drawBlueprint, drawScene } from './scene.js';
 import { drawMiniShip } from './ship.js';
 import { sunChart, timeChart, windRose } from './charts.js';
+import { getLang, locale, placeName, setLang, tr } from './i18n.js';
 import { $, DAY_TIME, date, el, nf, svgEl } from './dom.js';
 import {
   ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightPolygon,
@@ -44,6 +45,10 @@ async function getJson(url) {
   return res.json();
 }
 
+const knots = (v, digits) => `${nf(v, digits)} ${tr('nœuds', 'knots')}`;
+const miles = (nm) => `${nf(nm)} ${tr('milles', 'nm')}`;
+const around = (t) => tr(`vers ${date(t, { hour: '2-digit', minute: '2-digit' })} (votre heure)`, `around ${date(t, { hour: '2-digit', minute: '2-digit' })} (your time)`);
+
 /** Best idea of where the ship is now. */
 const here = () => state.guess ?? state.last;
 
@@ -55,41 +60,43 @@ function renderNow(checked) {
   const still = isStill(last);
   const port = findPort(voyage?.destination);
   const arrived = port && distanceNm(last, port) < 15;
-  let headline = 'En mer';
-  if (still) headline = voyage?.navStatus === 1 ? 'Au mouillage' : 'À l’arrêt';
-  if (still && arrived) headline = `Arrivé à ${port.name}`;
-  if (!still && port && !arrived) headline = `En route vers ${port.name}`;
+  const goal = port && placeName(port.name);
+  let headline = tr('En mer', 'At sea');
+  if (still) headline = voyage?.navStatus === 1 ? tr('Au mouillage', 'At anchor') : tr('À l’arrêt', 'Stopped');
+  if (still && arrived) headline = tr(`Arrivé à ${goal}`.replace('à Le ', 'au '), `Arrived in ${goal}`);
+  if (!still && port && !arrived) headline = tr(`En route vers ${goal}`, `Bound for ${goal}`);
   $('headline').textContent = headline;
   document.title = `${headline} · Captain Arctic`;
 
-  $('seen').textContent = `Dernier signal ${ago(age)}, le ${date(last.t, DAY_TIME)}.`;
+  $('seen').textContent = tr(`Dernier signal ${ago(age)}, le ${date(last.t, DAY_TIME)}.`, `Last signal ${ago(age)}, on ${date(last.t, DAY_TIME)}.`);
   // Positions are collected every 3 hours: the ship is silent only if the last check found nothing recent.
   $('silence').hidden = checked - last.t < SILENCE_S;
   $('silence').textContent = still
-    ? 'Le navire n’émet plus ou n’est plus capté depuis.'
-    : `Il est sans doute hors de portée des antennes à terre, ce qui est normal au large.${guess ? ' La carte montre en pointillé où il devrait être s’il a gardé sa vitesse.' : ''}`;
+    ? tr('Le navire n’émet plus ou n’est plus capté depuis.', 'The ship has stopped transmitting, or has not been heard since.')
+    : tr('Il est sans doute hors de portée des antennes à terre, ce qui est normal au large.', 'It is probably out of range of shore antennas, which is normal offshore.') +
+      (guess ? tr(' La carte montre en pointillé où il devrait être s’il a gardé sa vitesse.', ' The dotted line on the map shows where it should be if it kept its speed.') : '');
 
   const start = voyageStart(points);
   const stale = age >= SILENCE_S;
   const figures = [];
   const add = (label, value, sub, className) => figures.push([label, value, sub, className]);
-  if (!still && last.sog !== null) add(stale ? 'Dernière vitesse' : 'Vitesse', `${nf(last.sog, 1)} nœuds`, `${nf(last.sog * 1.852)} km/h`);
-  if (!still && last.cog !== null) add(stale ? 'Dernier cap' : 'Cap', `${last.cog}° ${compassShort(last.cog)}`);
+  if (!still && last.sog !== null) add(stale ? tr('Dernière vitesse', 'Last speed') : tr('Vitesse', 'Speed'), knots(last.sog, 1), `${nf(last.sog * 1.852)} km/h`);
+  if (!still && last.cog !== null) add(stale ? tr('Dernier cap', 'Last course') : tr('Cap', 'Course'), `${last.cog}° ${compassShort(last.cog)}`);
   if (!still) {
     const nm = sailedNm([...points.slice(start), last]);
-    add(`Depuis le ${date(points[start].t, { day: 'numeric', month: 'short' })}`, `${nf(nm)} milles`, `${nf(nm * 1.852)} km${stale ? ', avant le silence' : ''}`);
+    add(`${tr('Depuis le', 'Since')} ${date(points[start].t, { day: 'numeric', month: 'short' })}`, miles(nm), `${nf(nm * 1.852)} km${stale ? tr(', avant le silence', ', before going silent') : ''}`);
   }
   if (port && !arrived) {
     const nm = distanceNm(here(), port);
-    add(`${port.name} à vol d’oiseau`, `${guess ? '≈ ' : ''}${nf(nm)} milles`, `${nf(nm * 1.852)} km`);
+    add(tr(`${goal} à vol d’oiseau`, `Distance to ${goal}`), `${guess ? '≈ ' : ''}${miles(nm)}`, `${nf(nm * 1.852)} km`);
     const eta = parseEta(voyage.eta, last.t);
-    if (eta) add('Arrivée annoncée', date(eta, { day: 'numeric', month: 'short' }), `vers ${date(eta, { hour: '2-digit', minute: '2-digit' })} (votre heure)`);
+    if (eta) add(tr('Arrivée annoncée', 'Announced arrival'), date(eta, { day: 'numeric', month: 'short' }), around(eta));
   }
   if (state.depth) {
     const [min, max] = depthBand(here(), state.depth);
-    add('Fond sous la coque', !min ? 'moins de 200 m' : max ? `${nf(min)} à ${nf(max)} m` : 'plus de 6 000 m');
+    add(tr('Fond sous la coque', 'Depth below'), !min ? tr('moins de 200 m', 'under 200 m') : max ? tr(`${nf(min)} à ${nf(max)}\u00a0m`, `${nf(min)}–${nf(max)}\u00a0m`) : tr(`plus de ${nf(min)} m`, `over ${nf(min)} m`));
   }
-  add('Dernière position', formatPosition(last), null, 'wide');
+  add(tr('Dernière position', 'Last position'), formatPosition(last), null, 'wide');
   document.body.classList.toggle('fresh', !stale);
   $('figures').replaceChildren(...figures.map(([k, v, sub, c]) => {
     const div = el('div', null, c), dd = el('dd', v);
@@ -112,8 +119,11 @@ function renderJourney() {
   const left = Math.round((j.total - at) / 50) * 50;
   const days = Math.ceil((Date.parse(`${FIRST_TRIP[0]}T00:00:00Z`) / 1000 - now()) / 86400);
   const speed = last.sog >= 3 ? last.sog : 9;
-  $('journey-text').textContent = `Environ ${nf(left)} milles séparent encore le navire de ${FIRST_TRIP[1]}, soit ${plural(Math.round(left / speed / 24), 'jour')} de mer à ${nf(speed, 1)} nœuds.` +
-    (days > 0 ? ` Sa première expédition y commence dans ${plural(days, 'jour')}.` : '');
+  const sailing = Math.round(left / speed / 24);
+  $('journey-text').textContent = tr(
+    `Environ ${nf(left)} milles séparent encore le navire de ${FIRST_TRIP[1]}, soit ${plural(sailing, 'jour')} de mer à ${knots(speed, 1)}.`,
+    `About ${nf(left)} nautical miles still separate the ship from ${FIRST_TRIP[1]}: ${plural(sailing, 'day')} at sea at ${knots(speed, 1)}.`) +
+    (days > 0 ? tr(` Sa première expédition y commence dans ${plural(days, 'jour')}.`, ` Its first expedition starts there in ${plural(days, 'day')}.`) : '');
 
   const pct = (nm) => `${((nm / j.total) * 100).toFixed(2)}%`;
   const bar = (className, left, width) => {
@@ -128,7 +138,7 @@ function renderJourney() {
     if (s.name === 'Las Palmas' || (small.matches && s.name === 'Le Cap')) return; // labels would collide
     const e = el('div', null, `stop${s.at <= at ? ' passed' : ''}${i === 0 ? ' first' : ''}${s.name === 'Durban' ? ' above' : ''}${i === j.stops.length - 1 ? ' last' : ''}${s.name === next ? ' next' : ''}`);
     e.style.left = pct(s.at);
-    e.append(el('span', s.name));
+    e.append(el('span', placeName(s.name)));
     parts.push(e);
   });
   $('progress').replaceChildren(...parts);
@@ -154,13 +164,13 @@ function renderLight() {
   };
   const clock = (up) => {
     const c = cross(up);
-    return c ? `vers ${date(c, { hour: '2-digit', minute: '2-digit' })} (votre heure)` : 'dans moins de 12 heures';
+    return c ? around(c) : tr('dans moins de 12 heures', 'within 12 hours');
   };
   let text;
-  if (min > -0.8) text = 'Le soleil de minuit : il ne se couche pas.';
-  else if (max < -0.8) text = 'La nuit polaire : le soleil ne se lève pas.';
-  else if (light === 'day') text = `Il fait jour. Le soleil se couche ${clock(false)}.`;
-  else text = `${light === 'night' ? 'Il fait nuit' : 'C’est le crépuscule'}. Le soleil se lève ${clock(true)}.`;
+  if (min > -0.8) text = tr('Le soleil de minuit : il ne se couche pas.', 'Midnight sun: it never sets.');
+  else if (max < -0.8) text = tr('La nuit polaire : le soleil ne se lève pas.', 'Polar night: the sun does not rise.');
+  else if (light === 'day') text = tr(`Il fait jour. Le soleil se couche ${clock(false)}.`, `It is daytime. The sun sets ${clock(false)}.`);
+  else text = `${light === 'night' ? tr('Il fait nuit', 'It is night') : tr('C’est le crépuscule', 'It is twilight')}. ${tr('Le soleil se lève', 'The sun rises')} ${clock(true)}.`;
   $('light-text').textContent = text;
   sunChart($('sun'), curve, start);
 
@@ -174,11 +184,14 @@ function renderLight() {
 
 /* ---------- Weather ---------- */
 
-const SKY = [
-  [0, 'ciel clair'], [2, 'quelques nuages'], [3, 'ciel couvert'], [48, 'brouillard'], [57, 'bruine'], [67, 'pluie'],
-  [77, 'neige'], [82, 'averses'], [86, 'averses de neige'], [99, 'orage'],
+const SKY = [ // up to this WMO weather code
+  [0, 'ciel clair', 'clear sky'], [2, 'quelques nuages', 'partly cloudy'], [3, 'ciel couvert', 'overcast'], [48, 'brouillard', 'fog'],
+  [57, 'bruine', 'drizzle'], [67, 'pluie', 'rain'], [77, 'neige', 'snow'], [82, 'averses', 'showers'], [86, 'averses de neige', 'snow showers'], [99, 'orage', 'thunderstorm'],
 ];
-const sky = (code) => SKY.find(([max]) => code <= max)?.[1] ?? '';
+const sky = (code) => {
+  const s = SKY.find(([max]) => code <= max);
+  return s ? tr(s[1], s[2]) : '';
+};
 
 let weatherRequest = null;
 
@@ -198,19 +211,26 @@ function loadWeather() {
   return promise;
 }
 
-const SEA_STATES = [[0.1, 'mer calme'], [0.5, 'mer belle'], [1.25, 'mer peu agitée'], [2.5, 'mer agitée'], [4, 'mer forte'], [6, 'mer très forte'], [9, 'mer grosse'], [14, 'mer très grosse']];
-const seaState = (h) => SEA_STATES.find(([max]) => h <= max)?.[1] ?? 'mer énorme';
+const SEA_STATES = [ // up to this wave height in metres
+  [0.1, 'mer calme', 'calm sea'], [0.5, 'mer belle', 'smooth sea'], [1.25, 'mer peu agitée', 'slight sea'], [2.5, 'mer agitée', 'moderate sea'],
+  [4, 'mer forte', 'rough sea'], [6, 'mer très forte', 'very rough sea'], [9, 'mer grosse', 'high sea'], [14, 'mer très grosse', 'very high sea'],
+];
+const seaState = (h) => {
+  const s = SEA_STATES.find(([max]) => h <= max);
+  return s ? tr(s[1], s[2]) : tr('mer énorme', 'phenomenal sea');
+};
 
 async function renderWeather() {
   const { last, guess } = state, p = here();
-  $('weather-where').textContent = guess ? 'En ce moment, là où le navire devrait être.'
-    : now() - last.t > SILENCE_S && !isStill(last) ? 'En ce moment, au dernier point connu. Le navire a avancé depuis.' : 'En ce moment, à la position du navire.';
+  $('weather-where').textContent = guess ? tr('En ce moment, là où le navire devrait être.', 'Right now, where the ship should be.')
+    : now() - last.t > SILENCE_S && !isStill(last) ? tr('En ce moment, au dernier point connu. Le navire a avancé depuis.', 'Right now, at the last known position. The ship has moved since.')
+      : tr('En ce moment, à la position du navire.', 'Right now, at the ship’s position.');
   let w;
   try {
     w = await loadWeather();
   } catch (e) {
     console.error(e);
-    $('weather').replaceChildren(el('p', 'La météo est momentanément indisponible.'));
+    $('weather').replaceChildren(el('p', tr('La météo est momentanément indisponible.', 'The weather is not available at the moment.')));
     return;
   }
   const c = atHour(w.ship, now()), h = w.ship;
@@ -221,8 +241,8 @@ async function renderWeather() {
   const course = isStill(last) ? null : guess?.cog ?? last.cog;
   const force = beaufort(c.wind_speed_10m);
   const row = el('div', null, 'wind'), text = el('div');
-  text.append(el('strong', `${nf(c.wind_speed_10m)} nœuds`));
-  text.append(el('span', `${force.name[0].toUpperCase()}${force.name.slice(1)}, force ${force.force}. Vent ${windFrom(c.wind_direction_10m)}${course !== null ? `, ${pointOfSail(c.wind_direction_10m, course)}` : ''}.`));
+  text.append(el('strong', knots(c.wind_speed_10m)));
+  text.append(el('span', `${force.name[0].toUpperCase()}${force.name.slice(1)}, force ${force.force}. ${tr('Vent', 'Wind')} ${windFrom(c.wind_direction_10m)}${course !== null ? `, ${pointOfSail(c.wind_direction_10m, course)}` : ''}.`));
   row.append(windRose(c.wind_direction_10m, course), text);
   const facts = el('dl', null, 'conditions');
   const condition = (label, value, sub) => {
@@ -232,8 +252,8 @@ async function renderWeather() {
     facts.append(div);
   };
   condition('Air', `${nf(c.temperature_2m)} °C`, sky(c.weather_code));
-  if (isNum(wave)) condition('Vagues', `${nf(wave, 1)} m`, seaState(wave));
-  if (isNum(sea?.sea_surface_temperature)) condition('Eau', `${nf(sea.sea_surface_temperature)} °C`, 'en surface');
+  if (isNum(wave)) condition(tr('Vagues', 'Waves'), `${nf(wave, 1)} m`, seaState(wave));
+  if (isNum(sea?.sea_surface_temperature)) condition(tr('Eau', 'Water'), `${nf(sea.sea_surface_temperature)} °C`, tr('en surface', 'at the surface'));
 
   const first = Math.max(0, h.time.findIndex((t) => t > now() - 3600));
   const cut = (list) => list.slice(first, first + 49);
@@ -241,24 +261,25 @@ async function renderWeather() {
   const waves = times.map((t) => w.sea?.wave_height[w.sea.time.indexOf(t)] ?? null);
   const dark = (t) => sunAltitude(t, p) < -0.8;
   const parts = [row, facts, timeChart({
-    title: 'Vent, prochaines 48 h', unit: 'nœuds', times, night: dark, floor: 15, height: 168, arrows: cut(h.wind_direction_10m),
-    lines: [{ label: 'Vent', values: cut(h.wind_speed_10m), className: 'main' }, { label: 'Rafales', values: cut(h.wind_gusts_10m), className: 'second' }],
+    title: tr('Vent, prochaines 48 h', 'Wind, next 48 h'), unit: tr('nœuds', 'knots'), times, night: dark, floor: 15, height: 168, arrows: cut(h.wind_direction_10m),
+    lines: [{ label: tr('Vent', 'Wind'), values: cut(h.wind_speed_10m), className: 'main' }, { label: tr('Rafales', 'Gusts'), values: cut(h.wind_gusts_10m), className: 'second' }],
   })];
   if (waves.some(isNum)) {
-    parts.push(timeChart({ title: 'Vagues, prochaines 48 h', unit: 'm', digits: 1, times, night: dark, floor: 2, height: 112, lines: [{ label: 'Vagues', values: waves, className: 'main' }] }));
+    parts.push(timeChart({ title: tr('Vagues, prochaines 48 h', 'Waves, next 48 h'), unit: 'm', digits: 1, times, night: dark, floor: 2, height: 112, lines: [{ label: tr('Vagues', 'Waves'), values: waves, className: 'main' }] }));
   }
   const details = el('details');
-  details.append(el('summary', 'Voir les chiffres'));
+  details.append(el('summary', tr('Voir les chiffres', 'Show the numbers')));
   const table = el('table'), head = table.createTHead().insertRow(), body = table.createTBody();
-  for (const label of ['', 'Vent', 'Rafales', 'Vagues', 'Air']) {
+  for (const label of tr(['', 'Vent', 'Rafales', 'Vagues', 'Air'], ['', 'Wind', 'Gusts', 'Waves', 'Air'])) {
     const th = el('th', label);
     th.scope = 'col';
     head.append(th);
   }
   const temps = cut(h.temperature_2m), speeds = cut(h.wind_speed_10m), gusts = cut(h.wind_gusts_10m);
+  const kn = tr('nd', 'kn');
   for (let i = 0; i < times.length; i += 6) {
     const tr = body.insertRow();
-    [date(times[i], { weekday: 'short', hour: '2-digit' }), `${nf(speeds[i])} nd`, `${nf(gusts[i])} nd`, isNum(waves[i]) ? `${nf(waves[i], 1)} m` : '–', `${nf(temps[i])} °C`]
+    [date(times[i], { weekday: 'short', hour: '2-digit' }), `${nf(speeds[i])} ${kn}`, `${nf(gusts[i])} ${kn}`, isNum(waves[i]) ? `${nf(waves[i], 1)} m` : '–', `${nf(temps[i])} °C`]
       .forEach((v) => tr.insertCell().append(v));
   }
   details.append(table);
@@ -267,10 +288,10 @@ async function renderWeather() {
 
   const cold = atHour(w.tromso, now());
   const alt = sunAltitude(now(), TROMSO), noon = Math.max(...Array.from({ length: 48 }, (_, i) => sunAltitude(now() + i * 1800, TROMSO)));
-  const ambiance = noon < -0.8 ? 'nuit polaire' : alt > -0.8 ? 'il fait jour' : 'il fait nuit';
+  const ambiance = noon < -0.8 ? tr('nuit polaire', 'polar night') : alt > -0.8 ? tr('il fait jour', 'daylight') : tr('il fait nuit', 'night');
   $('arctic-weather').hidden = false;
   $('arctic-weather').replaceChildren(...[
-    ['À bord', c], ['À Tromsø', cold, ambiance],
+    [tr('À bord', 'On board'), c], [tr('À Tromsø', 'In Tromsø'), cold, ambiance],
   ].map(([label, v, mood]) => {
     const div = el('div'), dd = el('dd', `${nf(v.temperature_2m)} °C`);
     dd.append(el('small', [sky(v.weather_code), mood].filter(Boolean).join(', ')));
@@ -281,9 +302,9 @@ async function renderWeather() {
   // Northern lights only make sense near the auroral oval.
   $('aurora').hidden = !(p.lat > 60 && isNum(state.kp));
   if (!$('aurora').hidden) {
-    const verdict = sunAltitude(now(), p) >= -8 ? 'il fait trop clair pour en voir' : c.cloud_cover > 70 ? 'le ciel est trop couvert'
-      : state.kp >= 2 ? 'elles sont possibles en ce moment' : 'l’activité est faible en ce moment';
-    $('aurora').textContent = `Aurores boréales : ${verdict} (indice Kp ${nf(state.kp, 1)} sur 9).`;
+    const verdict = sunAltitude(now(), p) >= -8 ? tr('il fait trop clair pour en voir', 'it is too bright to see any') : c.cloud_cover > 70 ? tr('le ciel est trop couvert', 'the sky is too cloudy')
+      : state.kp >= 2 ? tr('elles sont possibles en ce moment', 'possible right now') : tr('l’activité est faible en ce moment', 'activity is low right now');
+    $('aurora').textContent = tr(`Aurores boréales : ${verdict} (indice Kp ${nf(state.kp, 1)} sur 9).`, `Northern lights: ${verdict} (Kp index ${nf(state.kp, 1)} out of 9).`);
   }
   renderLight();
 }
@@ -389,6 +410,39 @@ function face(cog) {
 
 const marker = (element, options) => new maplibregl.Marker({ element, opacityWhenCovered: 0, ...options });
 
+const mapTexts = () => ({
+  'CooperativeGesturesHandler.MobileHelpText': tr('Deux doigts pour déplacer la carte', 'Use two fingers to move the map'),
+  'CooperativeGesturesHandler.WindowsHelpText': tr('Ctrl + molette pour zoomer', 'Use Ctrl + scroll to zoom'),
+  'CooperativeGesturesHandler.MacHelpText': tr('⌘ + molette pour zoomer', 'Use ⌘ + scroll to zoom'),
+  'NavigationControl.ZoomIn': tr('Zoomer', 'Zoom in'), 'NavigationControl.ZoomOut': tr('Dézoomer', 'Zoom out'), 'ScaleControl.NauticalMiles': tr('milles', 'nm'),
+});
+
+// Names written on the map, kept to be rewritten when the language changes.
+const labels = [];
+function label(text, className) {
+  const e = el('div', text(), className);
+  labels.push(() => { e.textContent = text(); });
+  return e;
+}
+
+function translateMap() {
+  for (const update of labels) update();
+  if (!map) return;
+  const texts = mapTexts();
+  Object.assign(map._locale, texts); // MapLibre has no public way to change it after creation
+  for (const [selector, key] of [['.maplibregl-ctrl-zoom-in', 'ZoomIn'], ['.maplibregl-ctrl-zoom-out', 'ZoomOut']]) {
+    const b = $('map').querySelector(selector);
+    b.title = texts[`NavigationControl.${key}`];
+    b.setAttribute('aria-label', b.title);
+  }
+  const mac = /Mac/.test(navigator.platform);
+  for (const [selector, key] of [['.maplibregl-mobile-message', 'Mobile'], ['.maplibregl-desktop-message', mac ? 'Mac' : 'Windows']]) {
+    const help = $('map').querySelector(selector);
+    if (help) help.textContent = texts[`CooperativeGesturesHandler.${key}HelpText`];
+  }
+  map.fire('move'); // redraws the scale
+}
+
 function createMap() {
   const { last, voyage } = state, goal = findPort(voyage?.destination);
   const c = MAP_COLORS[light];
@@ -397,10 +451,7 @@ function createMap() {
   map = new maplibregl.Map({
     container: 'map', attributionControl: false, minZoom: 0.4, maxZoom: 12, center: lngLat(last), zoom: 3,
     cooperativeGestures: small.matches,
-    locale: {
-      'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
-      'NavigationControl.ZoomIn': 'Zoomer', 'NavigationControl.ZoomOut': 'Dézoomer', 'ScaleControl.NauticalMiles': 'milles',
-    },
+    locale: mapTexts(),
     style: {
       version: 8,
       projection: { type: 'globe' },
@@ -427,16 +478,16 @@ function createMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'nautical', maxWidth: 110 }), 'bottom-left');
 
-  for (const [name, lat, lon, kind] of REGIONS) marker(el('div', name, `region ${kind}`)).setLngLat([lon, lat]).addTo(map);
+  for (const [name, lat, lon, kind] of REGIONS) marker(label(() => placeName(name), `region ${kind}`)).setLngLat([lon, lat]).addTo(map);
   for (const [name, lat, lon] of PLACES) {
-    if (goal?.name !== name) marker(el('div', name, 'place'), { anchor: 'left', offset: [-3, 0] }).setLngLat([lon, lat]).addTo(map);
+    if (goal?.name !== name) marker(label(() => placeName(name), 'place'), { anchor: 'left', offset: [-3, 0] }).setLngLat([lon, lat]).addTo(map);
   }
-  if (goal) marker(el('div', goal.name, 'place goal'), { anchor: 'left', offset: [-5, 0] }).setLngLat(lngLat(goal)).addTo(map);
+  if (goal) marker(label(() => placeName(goal.name), 'place goal'), { anchor: 'left', offset: [-5, 0] }).setLngLat(lngLat(goal)).addTo(map);
   for (const [lat, name] of parallels) {
-    for (const lon of lat > 60 ? [-5] : [-30, 72]) marker(el('div', name, 'place line-name'), { anchor: 'bottom', offset: [0, -4] }).setLngLat([lon, lat]).addTo(map);
+    for (const lon of lat > 60 ? [-5] : [-30, 72]) marker(label(() => placeName(name), 'place line-name'), { anchor: 'bottom', offset: [0, -4] }).setLngLat([lon, lat]).addTo(map);
   }
   ghost = marker(dot('vessel ghost'), { rotationAlignment: 'map' }).setLngLat(lngLat(last));
-  ghostLabel = marker(el('div', 'Position estimée', 'ghost-label'), { anchor: 'top', offset: [0, 11] }).setLngLat(lngLat(last));
+  ghostLabel = marker(label(() => tr('Position estimée', 'Estimated position'), 'ghost-label'), { anchor: 'top', offset: [0, 11] }).setLngLat(lngLat(last));
   vessel = marker(dot('vessel'), { rotationAlignment: 'map' }).setLngLat(lngLat(last)).addTo(map);
   logo = marker(miniShip(), { anchor: 'bottom', offset: [0, -10] }).setLngLat(lngLat(last)).addTo(map);
 
@@ -525,14 +576,14 @@ function showAt(index) {
     else m.remove();
   }
   if (guess) ghost.setRotation(guess.cog);
-  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', a.sog === null ? '' : a.sog < 0.5 ? 'à l’arrêt' : `${nf(a.sog, 1)} nœuds`));
+  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', a.sog === null ? '' : a.sog < 0.5 ? tr('à l’arrêt', 'stopped') : knots(a.sog, 1)));
   return p;
 }
 
 function stop() {
   cancelAnimationFrame(frame);
   frame = null;
-  $('play').textContent = 'Rejouer';
+  $('play').textContent = tr('Rejouer', 'Replay');
 }
 
 function goTo(index) {
@@ -570,32 +621,70 @@ function setupControls() {
   $('replay').hidden = state.points.length < 2;
 }
 
+const shareLabel = () => tr('Partager la position', 'Share the position');
+
 $('share').addEventListener('click', async () => {
-  const data = { title: 'Où est Captain Arctic ?', text: `Captain Arctic : ${$('headline').textContent.toLowerCase().replace(/(^|\s)(durban|tromsø|le cap|longyearbyen)/g, (s) => s.replace(/\p{L}/u, (l) => l.toUpperCase()))}.`, url: location.href.split('#')[0] };
+  const headline = $('headline').textContent;
+  const data = {
+    title: tr('Où est Captain Arctic ?', 'Where is Captain Arctic?'),
+    text: `Captain Arctic${tr(' ', '')}: ${headline[0].toLowerCase()}${headline.slice(1)}.`,
+    url: location.origin + location.pathname,
+  };
   try {
     if (navigator.share) return await navigator.share(data);
     await navigator.clipboard.writeText(`${data.text} ${data.url}`);
-    $('share').textContent = 'Lien copié';
+    $('share').textContent = tr('Lien copié', 'Link copied');
   } catch (e) {
     if (e.name === 'AbortError') return; // the person closed the share sheet
-    $('share').textContent = 'Copie impossible';
+    $('share').textContent = tr('Copie impossible', 'Could not copy');
   }
-  setTimeout(() => { $('share').textContent = 'Partager la position'; }, 2500);
+  setTimeout(() => { $('share').textContent = shareLabel(); }, 2500);
 });
+
+/* ---------- Language ---------- */
+
+function showLanguage() {
+  document.documentElement.lang = getLang();
+  document.title = tr('Où est Captain Arctic ?', 'Where is Captain Arctic?');
+  for (const b of $('language').children) b.setAttribute('aria-pressed', b.lang === getLang());
+  for (const e of document.querySelectorAll('[data-en]')) e.setAttribute('aria-label', tr(e.dataset.fr, e.dataset.en));
+  $('share').textContent = shareLabel();
+  $('play').textContent = frame ? 'Pause' : tr('Rejouer', 'Replay');
+}
+
+function initLanguage() {
+  let saved = new URLSearchParams(location.search).get('lang');
+  try { saved ??= localStorage.getItem('lang'); } catch { /* storage unavailable */ }
+  setLang(saved ?? (navigator.language.startsWith('fr') ? 'fr' : 'en'));
+  showLanguage();
+  for (const b of $('language').children) {
+    b.addEventListener('click', () => {
+      setLang(b.lang);
+      try { localStorage.setItem('lang', b.lang); } catch { /* storage unavailable */ }
+      showLanguage();
+      translateMap();
+      showExpeditions();
+      update();
+    });
+  }
+}
 
 /* ---------- Expeditions ---------- */
 
+let expeditions = null;
+
 async function renderExpeditions() {
-  const data = await getJson('data/expeditions.json');
+  expeditions ??= await getJson('data/expeditions.json');
+  const data = expeditions;
   const today = new Date().toISOString().slice(0, 10);
-  const day = (iso, options) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options });
-  const items = data.items.filter(([, end]) => end >= today).map(([start, end, title, place]) => {
+  const day = (iso, options) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale(), { timeZone: 'UTC', ...options });
+  const items = data.items.filter(({ end }) => end >= today).map(({ start, end, place, fr, en }) => {
     const li = el('li'), what = el('span');
     const sameMonth = start.slice(0, 7) === end.slice(0, 7);
     const time = el('time', `${day(start, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' })} – ${day(end, { day: 'numeric', month: 'short' })}`);
     time.dateTime = start;
     time.append(el('small', start.slice(0, 4)));
-    what.append(el('strong', title), el('small', start <= today ? `${place}, en ce moment` : place));
+    what.append(el('strong', tr(fr, en)), el('small', start <= today ? `${place}, ${tr('en ce moment', 'happening now')}` : place));
     li.append(time, what);
     return li;
   });
@@ -632,7 +721,7 @@ async function refresh() {
     } catch (e) {
       console.error(e);
       map = null;
-      $('map').textContent = 'La carte ne peut pas s’afficher sur ce navigateur.';
+      $('map').textContent = tr('La carte ne peut pas s’afficher sur ce navigateur.', 'The map cannot be displayed in this browser.');
     }
   } else if (!frame) {
     updateMap();
@@ -644,12 +733,14 @@ async function refresh() {
 const update = () => refresh().catch((e) => {
   console.error(e);
   if (state.points.length) return; // keep showing the last good data
-  $('headline').textContent = 'Position indisponible';
-  $('seen').textContent = 'Les données ne répondent pas. Merci de réessayer dans quelques minutes.';
+  $('headline').textContent = tr('Position indisponible', 'Position unavailable');
+  $('seen').textContent = tr('Les données ne répondent pas. Merci de réessayer dans quelques minutes.', 'The data is not responding. Please try again in a few minutes.');
   document.body.classList.add('no-position');
 });
 
 drawBlueprint($('blueprint'));
+initLanguage();
 update();
 setInterval(update, 5 * 60 * 1000);
-renderExpeditions().catch(() => $('expeditions').replaceChildren(el('li', 'Le calendrier ne se charge pas.')));
+const showExpeditions = () => renderExpeditions().catch(() => $('expeditions').replaceChildren(el('li', tr('Le calendrier ne se charge pas.', 'The calendar cannot be loaded.'))));
+showExpeditions();

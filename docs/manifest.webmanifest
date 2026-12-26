@@ -1,7 +1,6 @@
 {
-  "name": "Où est Captain Arctic ?",
+  "name": "Captain Arctic",
   "short_name": "Captain Arctic",
-  "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

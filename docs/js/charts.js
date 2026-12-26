@@ -1,4 +1,5 @@
 import { date, el, nf, svgEl } from './dom.js';
+import { tr } from './i18n.js';
 
 const W = 400, L = 26, R = 46;
 
@@ -14,7 +15,7 @@ export function timeChart({ title, unit, digits = 0, times, lines, night, height
   const max = Math.ceil(rawMax / step) * step;
   const x = (i) => L + (i / (times.length - 1)) * (W - L - R);
   const y = (v) => bottom - (v / max) * (bottom - top);
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${height}`, class: 'plot', role: 'img', tabindex: 0, 'aria-label': `${title}. Flèches du clavier pour lire les valeurs.` });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${height}`, class: 'plot', role: 'img', tabindex: 0, 'aria-label': `${title}. ${tr('Flèches du clavier pour lire les valeurs.', 'Use the arrow keys to read the values.')}` });
 
   let from = null;
   times.forEach((t, i) => {
@@ -32,7 +33,7 @@ export function timeChart({ title, unit, digits = 0, times, lines, night, height
     const h = new Date(t * 1000).getHours();
     if (h !== 0 && h !== 12) return;
     if (x(i) > W - R - 8) return;
-    svg.append(svgEl('text', { x: x(i), y: height - 5, 'text-anchor': 'middle' }, h === 0 ? date(t, { weekday: 'short' }) : '12 h'));
+    svg.append(svgEl('text', { x: x(i), y: height - 5, 'text-anchor': 'middle' }, h === 0 ? date(t, { weekday: 'short' }) : tr('12 h', '12:00')));
   });
   if (arrows) {
     for (let i = 1; i < times.length; i += 4) {
@@ -75,7 +76,7 @@ export function timeChart({ title, unit, digits = 0, times, lines, night, height
       dots[k].setAttribute('cy', y(ok ? v : 0));
       dots[k].setAttribute('visibility', ok ? 'inherit' : 'hidden');
     });
-    readout.textContent = `${date(times[i], { weekday: 'short', hour: '2-digit' })} : ${lines.map((l) => (typeof l.values[i] === 'number' ? `${lines.length > 1 ? `${l.label.toLowerCase()} ` : ''}${nf(l.values[i], digits)}` : '–')).join(', ')} ${unit}`;
+    readout.textContent = `${date(times[i], { weekday: 'short', hour: '2-digit' })}${tr(' ', '')}: ${lines.map((l) => (typeof l.values[i] === 'number' ? `${lines.length > 1 ? `${l.label.toLowerCase()} ` : ''}${nf(l.values[i], digits)}` : '–')).join(', ')} ${unit}`;
   };
   svg.addEventListener('pointermove', (e) => {
     const box = svg.getBoundingClientRect();
@@ -109,25 +110,25 @@ export function sunChart(svg, curve, start) {
     if (!up && !(curve[i - 1] >= -0.8 && curve[i] < -0.8)) continue;
     parts.push(svgEl('path', { d: `M${x(i)} ${Y - 4}V${Y + 4}`, class: 'horizon' }));
     if (x(i) > 24 && x(i) < 376 && Math.abs(x(i) - 200) > 26) { // away from the edges and from the sun itself
-      parts.push(svgEl('text', { x: x(i), y: up ? Y + 17 : Y - 9, 'text-anchor': up ? 'start' : 'start', dx: up ? 4 : 6, class: 'sun-time' }, date(start + i * 600, { hour: '2-digit', minute: '2-digit' })));
+      parts.push(svgEl('text', { x: x(i), y: up ? Y + 17 : Y - 9, 'text-anchor': 'start', dx: up ? 4 : 6, class: 'sun-time' }, date(start + i * 600, { hour: '2-digit', minute: '2-digit' })));
     }
   }
   const now = curve[(curve.length - 1) / 2];
   parts.push(
     svgEl('path', { d: 'M200 6V118', class: 'sun-line' }),
     svgEl('circle', { cx: 200, cy: y(now), r: 8, class: now > -0.8 ? 'sun-now' : 'sun-now down' }),
-    svgEl('text', { x: 0, y: 132 }, 'il y a 12 h'), svgEl('text', { x: 200, y: 132, 'text-anchor': 'middle' }, 'maintenant'),
-    svgEl('text', { x: 400, y: 132, 'text-anchor': 'end' }, 'dans 12 h'),
+    svgEl('text', { x: 0, y: 132 }, tr('il y a 12 h', '12 h ago')), svgEl('text', { x: 200, y: 132, 'text-anchor': 'middle' }, tr('maintenant', 'now')),
+    svgEl('text', { x: 400, y: 132, 'text-anchor': 'end' }, tr('dans 12 h', 'in 12 h')),
   );
   svg.replaceChildren(...parts);
 }
 
 /** Wind direction against the ship, north up. */
 export function windRose(windDir, course) {
-  const svg = svgEl('svg', { viewBox: '-62 -62 124 124', class: 'rose', role: 'img', 'aria-label': 'Direction du vent par rapport au navire, nord en haut' });
+  const svg = svgEl('svg', { viewBox: '-62 -62 124 124', class: 'rose', role: 'img', 'aria-label': tr('Direction du vent par rapport au navire, nord en haut', 'Wind direction against the ship, north up') });
   svg.append(svgEl('circle', { r: 45, class: 'rose-ring' }));
   for (let a = 0; a < 360; a += 10) svg.append(svgEl('path', { d: `M0 -45V${a % 90 ? -42 : -38}`, class: 'tick', transform: `rotate(${a})` }));
-  [['N', 0, -50], ['E', 54, 4], ['S', 0, 58], ['O', -54, 4]].forEach(([l, x, y]) => svg.append(svgEl('text', { x, y, 'text-anchor': 'middle' }, l)));
+  [['N', 0, -50], ['E', 54, 4], ['S', 0, 58], [tr('O', 'W'), -54, 4]].forEach(([l, x, y]) => svg.append(svgEl('text', { x, y, 'text-anchor': 'middle' }, l)));
   if (course !== null) {
     // Seen from above: the hull and its five wings.
     svg.append(svgEl('g', { transform: `rotate(${course})` },

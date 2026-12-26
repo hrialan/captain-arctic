@@ -1,35 +1,85 @@
-# Où est Captain Arctic ?
+# Where is Captain Arctic?
 
-Une page pour suivre [Captain Arctic](https://selar.cc/fr/pages/the-ship), voilier solaire d’expédition polaire : position, route, météo et lumière à bord. Site indépendant, à ne pas utiliser pour la navigation.
+A live tracker for [Captain Arctic](https://selar.cc/pages/the-ship), a 70-metre polar expedition ship powered by wind and sun: position, route, weather and light on board, in English and French.
 
-**Site : https://hrialan.github.io/captain-arctic/**
+**[hrialan.github.io/captain-arctic](https://hrialan.github.io/captain-arctic/)**
 
-## Fonctionnement
+![The tracker: the ship on the left, its route in the Indian Ocean on the right](.github/images/desktop.jpg)
 
-1. Toutes les 3 heures, GitHub Actions lance `collector/collect.mjs`.
-2. Le script lit les positions AIS publiques d’Open Waters AIS et de BarentsWatch, écarte les points aberrants et complète `track.json` sur la branche `data`.
-3. La page (`docs/`, servie par GitHub Pages) lit ce fichier. Le navigateur du visiteur demande la météo à Open-Meteo.
+> [!NOTE]
+> This is a personal, non-commercial project made out of passion for the ship. It has no official link with SELAR. Positions may be late, incomplete or wrong: do not use them for navigation.
 
-La position estimée, le trajet jusqu’à Tromsø et le journal de bord sont calculés dans `docs/voyage.js`. Le trajet futur est une supposition.
+## What it shows
 
-La météo est récupérée une seule fois par la collecte (`collector/weather.mjs`, fichier `weather.json`) et servie à tous les visiteurs. Si cette copie manque ou date de plus de 12 h, la page interroge Open-Meteo directement.
+- **Route**: every public position since the ship was floated out, with a replay.
+- **Estimated position**: when the ship is out of range of shore antennas, where it should be if it kept its speed towards the port it announced.
+- **Weather**: wind, waves and temperature for the next 48 hours, and the current wind animated on the map.
+- **Scene**: a drawing of the ship under its real sky. Sun, clouds, rain, snow, swell and northern lights follow the actual conditions, and the colours of the whole page follow the sun.
+- **Logbook**: departures, arrivals, outings and landmarks, deduced from the track.
 
-La branche `data` contient l’historique du voyage : ne pas la supprimer.
+## How it works
 
-## Installation
+There is no server, no build step and no runtime dependency to install.
 
-- **Pages** : Settings > Pages > Deploy from a branch > `main`, dossier `/docs`.
-- **BarentsWatch** (Norvège et Svalbard) : créer un « AIS client » sur [barentswatch.no/minside](https://www.barentswatch.no/minside/), puis ajouter les secrets `BARENTSWATCH_CLIENT_ID` et `BARENTSWATCH_CLIENT_SECRET` dans Settings > Secrets and variables > Actions. Sans eux, seul Open Waters est utilisé.
-
-## Développement
-
-```sh
-node --test collector/*.test.mjs
-python3 -m http.server -d docs 8000
+```mermaid
+flowchart LR
+  AIS[AIS positions<br>Open Waters, BarentsWatch] --> Action
+  Meteo[Weather<br>Open-Meteo, NOAA] --> Action
+  Action[GitHub Actions<br>every 3 hours] -->|track.json, weather.json| Data[(data branch)]
+  Data --> Page[Static page<br>GitHub Pages]
 ```
 
-Les dates d’expédition se modifient dans `docs/data/expeditions.json`.
+1. A scheduled workflow runs `collector/collect.mjs`, which reads the public AIS positions, drops impossible ones and extends `track.json`.
+2. `collector/weather.mjs` then fetches the weather where the ship is, once for all visitors, into `weather.json`.
+3. Both files are committed to the `data` branch, and the page reads them from there. If the weather copy is missing or older than 12 hours, the page asks Open-Meteo directly.
 
-## Données et licences
+The `data` branch holds the history of the voyage. Do not delete it.
 
-Positions : [Open Waters AIS](https://openwaters.io/ais/) (usage non commercial) et contributeurs [AISHub](https://www.aishub.net) ; data delivered by [BarentsWatch](https://www.barentswatch.no) (NLOD). Météo : [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Indice Kp : NOAA SWPC. Terres, glaciers et profondeurs : Natural Earth (relief simplifié, uniforme au-delà de 84,4° nord). Carte : MapLibre GL JS. Police : Familjen Grotesk (OFL).
+| Path | Content |
+| --- | --- |
+| `collector/` | Scripts run by the workflow |
+| `docs/` | The website, served as is by GitHub Pages |
+| `docs/js/app.js` | Page logic: position, weather, map and replay |
+| `docs/js/voyage.js` | Estimated position, route to the Arctic and logbook |
+| `docs/js/ship.js`, `scene.js` | Drawing of the ship and its animated scene |
+| `docs/js/i18n.js` | English and French |
+| `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
+| `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
+| `test/` | Unit tests |
+
+## Development
+
+Requires Node.js 22 or later, and Python 3 for the local web server.
+
+```sh
+npm test    # unit tests
+npm start   # http://localhost:8000, with live data
+```
+
+Expedition dates are edited by hand in `docs/data/expeditions.json`.
+
+## Setting up your own copy
+
+1. Change the ship in `collector/collect.mjs` and `TRACK_URL` in `docs/js/app.js`. The likely route in `docs/js/voyage.js` is specific to this voyage.
+2. In Settings > Pages, deploy from the `main` branch, folder `/docs`.
+3. Optional, for Norway and Svalbard: create an AIS client on [BarentsWatch](https://www.barentswatch.no/minside/) and store it in the `BARENTSWATCH_CLIENT_ID` and `BARENTSWATCH_CLIENT_SECRET` Actions secrets.
+
+## Limits
+
+- Shore antennas do not reach the open ocean, so the ship can stay silent for days.
+- Only the next port is announced by the ship. The rest of the route to Tromsø is a guess.
+- The drawing of the ship is an illustration, not a plan.
+
+## Data sources
+
+| Data | Source |
+| --- | --- |
+| Positions | [Open Waters AIS](https://openwaters.io/ais/) (non-commercial use) and [AISHub](https://www.aishub.net) contributors. Data delivered by [BarentsWatch](https://www.barentswatch.no) (NLOD) |
+| Weather and waves | [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) |
+| Geomagnetic activity | [NOAA SWPC](https://www.swpc.noaa.gov/) |
+| Land, glaciers and depths | [Natural Earth](https://www.naturalearthdata.com/), simplified. Depths are uniform beyond 84.4° N |
+| Expedition dates | [SELAR](https://selar.cc/pages/the-expeditions) |
+
+## Contact
+
+Ideas and corrections are welcome in the [issues](https://github.com/hrialan/captain-arctic/issues) or at [captain-arctic@hri.simplelogin.com](mailto:captain-arctic@hri.simplelogin.com).

@@ -1,5 +1,6 @@
 // What can be deduced from the track: estimated position, journey north, logbook. Pure functions.
 import { distanceNm, findPort, isStill, sailedNm } from './geo.js';
+import { locale, placeName, tr } from './i18n.js';
 
 // Likely sea route to the Arctic round the Cape of Good Hope. Only named stops can match a destination.
 const CHAIN = [
@@ -89,34 +90,38 @@ export function parseEta(text, after) {
 /* ---------- Logbook ---------- */
 
 const LINES = [
-  [66.56, 'le cercle polaire arctique'], [23.44, 'le tropique du Cancer'], [0, 'l’équateur'],
-  [-23.44, 'le tropique du Capricorne'], [80, 'le 80ᵉ parallèle nord'],
+  [66.56, 'le cercle polaire arctique', 'the Arctic Circle'], [23.44, 'le tropique du Cancer', 'the Tropic of Cancer'], [0, 'l’équateur', 'the Equator'],
+  [-23.44, 'le tropique du Capricorne', 'the Tropic of Capricorn'], [80, 'le 80ᵉ parallèle nord', '80° north'],
 ];
-const LANDMARKS = [
-  ['La Réunion', -21.13, 55.53, 45], ['Madagascar', -25.6, 45.1, 130], ['le cap des Aiguilles', -34.83, 20, 90], ['le cap de Bonne-Espérance', -34.36, 18.47, 50],
-  ['les îles du Cap-Vert', 16, -24, 150], ['les îles Canaries', 28.3, -16, 90], ['le cap Finisterre', 42.9, -9.3, 90],
-  ['Ouessant', 48.46, -5.1, 90], ['les îles Féroé', 62, -7, 90], ['les îles Lofoten', 68.2, 13.8, 60], ['l’île aux Ours', 74.4, 19, 50],
+const LANDMARKS = [ // name after "près", name in English, position, radius in nautical miles
+  ['de La Réunion', 'Réunion', -21.13, 55.53, 45], ['de Madagascar', 'Madagascar', -25.6, 45.1, 130],
+  ['du cap des Aiguilles', 'Cape Agulhas', -34.83, 20, 90], ['du cap de Bonne-Espérance', 'the Cape of Good Hope', -34.36, 18.47, 50],
+  ['des îles du Cap-Vert', 'Cape Verde', 16, -24, 150], ['des îles Canaries', 'the Canary Islands', 28.3, -16, 90],
+  ['du cap Finisterre', 'Cape Finisterre', 42.9, -9.3, 90], ['d’Ouessant', 'Ushant', 48.46, -5.1, 90], ['des îles Féroé', 'the Faroe Islands', 62, -7, 90],
+  ['des îles Lofoten', 'the Lofoten Islands', 68.2, 13.8, 60], ['de l’île aux Ours', 'Bear Island', 74.4, 19, 50],
 ];
 const PLACES = [['Port-Louis', -20.15, 57.49], ['Durban', -29.87, 31.05], ['Le Cap', -33.9, 18.43], ['Dakar', 14.68, -17.42],
   ['Las Palmas', 28.14, -15.41], ['Brest', 48.38, -4.49], ['Bergen', 60.4, 5.31], ['Bodø', 67.28, 14.38], ['Tromsø', 69.65, 18.96],
   ['Longyearbyen', 78.23, 15.6], ['Constable Point', 70.75, -22.65]].map(([name, lat, lon]) => ({ name, lat, lon }));
 const placeOf = (p) => PLACES.find((q) => distanceNm(p, q) < 12)?.name ?? null;
 
+const departure = (from) => (from ? tr(`Quitte ${from}`, `Leaves ${placeName(from)}`) : tr('Reprend la mer', 'Sets sail again'));
+
 function passages(points, first) {
   const events = [];
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
-    for (const [lat, name] of LINES) {
-      if ((a.lat - lat) * (b.lat - lat) < 0) events.push({ index: first + i, t: b.t, title: `Franchit ${name}`, detail: b.lat > a.lat ? 'Cap au nord' : 'Cap au sud' });
+    for (const [lat, fr, en] of LINES) {
+      if ((a.lat - lat) * (b.lat - lat) < 0) events.push({ index: first + i, t: b.t, title: tr(`Franchit ${fr}`, `Crosses ${en}`), detail: b.lat > a.lat ? tr('Cap au nord', 'Heading north') : tr('Cap au sud', 'Heading south') });
     }
   }
-  for (const [name, lat, lon, radius] of LANDMARKS) {
+  for (const [fr, en, lat, lon, radius] of LANDMARKS) {
     let best = null;
     points.forEach((p, i) => {
       const d = distanceNm(p, { lat, lon });
       if (d < radius && (!best || d < best.d)) best = { d, i };
     });
-    if (best) events.push({ index: first + best.i, t: points[best.i].t, title: `Passe près de ${name}`.replace('de le ', 'du ').replace('de les ', 'des '), detail: null });
+    if (best) events.push({ index: first + best.i, t: points[best.i].t, title: tr(`Passe près ${fr}`, `Passes ${en}`), detail: null });
   }
   return events;
 }
@@ -133,13 +138,13 @@ export function logbook(points) {
       if (nm >= 5) {
         const from = placeOf(points[rest]), to = placeOf(p);
         const top = Math.max(...leg.map((q) => q.sog ?? 0));
-        const detail = `${Math.round(nm)} milles, ${top.toLocaleString('fr-FR')} nœuds au plus`;
+        const detail = tr(`${Math.round(nm)} milles, ${top.toLocaleString(locale())} nœuds au plus`, `${Math.round(nm)} nm, top speed ${top.toLocaleString(locale())} knots`);
         if (distanceNm(points[rest], p) < 5) {
-          events.push({ index: rest + Math.floor(leg.length / 2), t: points[rest].t, title: from ? `Au large de ${from}`.replace('de Le ', 'du ') : 'Sortie en mer', detail, leg: [rest, i] });
+          events.push({ index: rest + Math.floor(leg.length / 2), t: points[rest].t, title: from ? tr(`Au large de ${from}`.replace('de Le ', 'du '), `Off ${placeName(from)}`) : tr('Sortie en mer', 'Out at sea'), detail, leg: [rest, i] });
         } else {
-          events.push({ index: rest, t: points[rest].t, title: from ? `Quitte ${from}` : 'Reprend la mer', detail: null });
+          events.push({ index: rest, t: points[rest].t, title: departure(from), detail: null });
           events.push(...passages(leg, rest));
-          events.push({ index: i, t: p.t, title: to ? `Arrive à ${to}`.replace('à Le ', 'au ') : 'S’arrête', detail });
+          events.push({ index: i, t: p.t, title: to ? tr(`Arrive à ${to}`.replace('à Le ', 'au '), `Arrives in ${placeName(to)}`) : tr('S’arrête', 'Stops'), detail });
         }
       }
     }
@@ -147,7 +152,7 @@ export function logbook(points) {
   });
   if (rest !== null && rest < points.length - 1 && sailedNm(points.slice(rest)) >= 5) {
     const from = placeOf(points[rest]);
-    events.push({ index: rest, t: points[rest].t, title: from ? `Quitte ${from}` : 'Reprend la mer', detail: null });
+    events.push({ index: rest, t: points[rest].t, title: departure(from), detail: null });
     events.push(...passages(points.slice(rest), rest));
   }
   return events.sort((a, b) => b.t - a.t || b.index - a.index);
@@ -173,9 +178,10 @@ export function depthBand(p, contours) {
   return [d, levels[levels.indexOf(d) + 1] ?? null];
 }
 
-const BEAUFORT = [[1, 'calme'], [3, 'très légère brise'], [6, 'légère brise'], [10, 'petite brise'], [16, 'jolie brise'], [21, 'bonne brise'],
-  [27, 'vent frais'], [33, 'grand frais'], [40, 'coup de vent'], [47, 'fort coup de vent'], [55, 'tempête'], [63, 'violente tempête']];
+const BEAUFORT = [[1, 'calme', 'calm'], [3, 'très légère brise', 'light air'], [6, 'légère brise', 'light breeze'], [10, 'petite brise', 'gentle breeze'],
+  [16, 'jolie brise', 'moderate breeze'], [21, 'bonne brise', 'fresh breeze'], [27, 'vent frais', 'strong breeze'], [33, 'grand frais', 'near gale'],
+  [40, 'coup de vent', 'gale'], [47, 'fort coup de vent', 'strong gale'], [55, 'tempête', 'storm'], [63, 'violente tempête', 'violent storm']];
 export function beaufort(knots) {
   const i = BEAUFORT.findIndex(([below]) => Math.round(knots) <= below - (below === 1 ? 1 : 0));
-  return i < 0 ? { force: 12, name: 'ouragan' } : { force: i, name: BEAUFORT[i][1] };
+  return i < 0 ? { force: 12, name: tr('ouragan', 'hurricane') } : { force: i, name: tr(BEAUFORT[i][1], BEAUFORT[i][2]) };
 }

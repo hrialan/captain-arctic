@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atHour, fetchForecast, fetchWindGrid } from '../docs/forecast.js';
+import { atHour, fetchForecast, fetchWindGrid } from '../docs/js/forecast.js';
 
 const hourly = { time: [0, 3600, 7200], temperature_2m: [1, 2, 3] };
 const answers = (url) => {

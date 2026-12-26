@@ -1,1 +1,13 @@
-{"type":"module","private":true}
+{
+  "name": "captain-arctic",
+  "description": "Live tracker for the polar sailing ship Captain Arctic",
+  "homepage": "https://hrialan.github.io/captain-arctic/",
+  "repository": "github:hrialan/captain-arctic",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "python3 -m http.server -d docs 8000"
+  }
+}

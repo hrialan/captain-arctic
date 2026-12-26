@@ -16,15 +16,21 @@
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<script type="module" src="js/app.js"></script>
 </head>
 <body>
 <main>
-  <svg id="scene" class="scene needs-position" viewBox="0 0 480 320" role="img" aria-label="Illustration du navire dans la lumière et la mer du moment"></svg>
+  <svg id="scene" class="scene needs-position" viewBox="0 0 480 320" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></svg>
 
   <section class="now" aria-live="polite">
-    <p class="ship-name">Captain Arctic</p>
-    <h1 id="headline">Recherche du navire…</h1>
+    <div class="top-line">
+      <p class="ship-name">Captain Arctic</p>
+      <div class="language" id="language" role="group" aria-label="Langue / Language">
+        <button type="button" lang="fr" aria-label="Français" aria-pressed="true">FR</button>
+        <button type="button" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+    </div>
+    <h1 id="headline"><span lang="fr">Recherche du navire…</span><span lang="en">Looking for the ship…</span></h1>
     <p id="seen" class="seen"></p>
     <p id="silence" class="note" hidden></p>
     <dl class="figures" id="figures"></dl>
@@ -32,73 +38,80 @@
   </section>
 
   <section id="journey" hidden>
-    <h2>Cap sur l’Arctique</h2>
+    <h2><span lang="fr">Cap sur l’Arctique</span><span lang="en">Heading for the Arctic</span></h2>
     <p id="journey-text"></p>
     <div id="progress" class="progress"></div>
     <dl id="arctic-weather" class="contrast" hidden></dl>
-    <p class="note">Seule la prochaine escale est annoncée par le navire. La suite, par le cap de Bonne-Espérance, est une supposition.</p>
+    <p class="note"><span lang="fr">Seule la prochaine escale est annoncée par le navire. La suite, par le cap de Bonne-Espérance, est une supposition.</span><span lang="en">Only the next stop is announced by the ship. The rest, around the Cape of Good Hope, is a guess.</span></p>
   </section>
 
   <section class="needs-position">
-    <h2>Le temps en mer</h2>
+    <h2><span lang="fr">Le temps en mer</span><span lang="en">Weather at sea</span></h2>
     <p id="weather-where" class="small"></p>
-    <div id="weather"><p>Chargement de la météo…</p></div>
+    <div id="weather"><p><span lang="fr">Chargement de la météo…</span><span lang="en">Loading the weather…</span></p></div>
     <p id="aurora" hidden></p>
   </section>
 
   <section class="needs-position">
-    <h2>La lumière à bord</h2>
+    <h2><span lang="fr">La lumière à bord</span><span lang="en">Light on board</span></h2>
     <p id="light-text"></p>
-    <svg id="sun" class="sun-chart" viewBox="0 0 400 136" role="img" aria-label="Course du soleil pendant 24 heures à la position du navire"></svg>
+    <svg id="sun" class="sun-chart" viewBox="0 0 400 136" role="img" data-fr="Course du soleil pendant 24 heures à la position du navire" data-en="Path of the sun over 24 hours at the ship’s position" aria-label="Course du soleil pendant 24 heures à la position du navire"></svg>
   </section>
 
   <section id="log-section" hidden>
-    <h2>Journal de bord</h2>
-    <p class="small">Déduit des positions du navire. Chaque étape s’ouvre sur la carte.</p>
+    <h2><span lang="fr">Journal de bord</span><span lang="en">Logbook</span></h2>
+    <p class="small"><span lang="fr">Déduit des positions du navire. Chaque étape s’ouvre sur la carte.</span><span lang="en">Deduced from the ship’s positions. Select an entry to see it on the map.</span></p>
     <ol id="log" class="log"></ol>
   </section>
 
   <section>
-    <h2>Les prochaines expéditions</h2>
+    <h2><span lang="fr">Les prochaines expéditions</span><span lang="en">Upcoming expeditions</span></h2>
     <ol id="expeditions" class="expeditions"></ol>
-    <details id="later" hidden><summary>Voir les départs suivants</summary><ol id="expeditions-later" class="expeditions"></ol></details>
-    <p class="small">Dates publiées par <a href="https://selar.cc/fr/pages/the-expeditions">SELAR</a>, relevées le <span id="exp-date"></span>.</p>
+    <details id="later" hidden><summary><span lang="fr">Voir les départs suivants</span><span lang="en">Show later departures</span></summary><ol id="expeditions-later" class="expeditions"></ol></details>
+    <p class="small"><span lang="fr">Dates publiées par</span><span lang="en">Dates published by</span> <a href="https://selar.cc/pages/the-expeditions">SELAR</a>, <span lang="fr">relevées le</span><span lang="en">checked on</span> <span id="exp-date"></span>.</p>
   </section>
 
   <section>
-    <h2>Le navire</h2>
-    <svg id="blueprint" class="blueprint" viewBox="-16 -53 100 68" role="img" aria-label="Profil du navire : 70 mètres de long, des ailes de 35 mètres"></svg>
-    <p>Un voilier d’expédition polaire à cinq ailes rigides, couvertes de près de 2 000 m² de panneaux solaires. Quand le vent manque, l’électricité stockée fait tourner ses hélices. Sa coque est renforcée pour la glace.</p>
+    <h2><span lang="fr">Le navire</span><span lang="en">The ship</span></h2>
+    <svg id="blueprint" class="blueprint" viewBox="-16 -53 100 68" role="img" data-fr="Profil du navire : 70 mètres de long, des ailes de 35 mètres" data-en="Side view of the ship: 70 metres long, with 35-metre wings" aria-label="Profil du navire : 70 mètres de long, des ailes de 35 mètres"></svg>
+    <p><span lang="fr">Un voilier d’expédition polaire à cinq ailes rigides, couvertes de près de 2 000 m² de panneaux solaires. Quand le vent manque, l’électricité stockée fait tourner ses hélices. Sa coque est renforcée pour la glace.</span><span lang="en">A polar expedition sailing ship with five rigid wings, covered with nearly 2,000 m² of solar panels. When the wind drops, stored electricity turns its propellers. Its hull is strengthened for ice.</span></p>
     <dl class="facts">
-      <div><dt>Passagers</dt><dd>36</dd></div>
-      <div><dt>Équipage</dt><dd>24</dd></div>
-      <div><dt>Largeur</dt><dd>14 m</dd></div>
-      <div><dt>Pavillon</dt><dd>France</dd></div>
-      <div><dt>Indicatif radio</dt><dd>FNZR</dd></div>
+      <div><dt><span lang="fr">Passagers</span><span lang="en">Passengers</span></dt><dd>36</dd></div>
+      <div><dt><span lang="fr">Équipage</span><span lang="en">Crew</span></dt><dd>24</dd></div>
+      <div><dt><span lang="fr">Largeur</span><span lang="en">Beam</span></dt><dd>14 m</dd></div>
+      <div><dt><span lang="fr">Pavillon</span><span lang="en">Flag</span></dt><dd>France</dd></div>
+      <div><dt><span lang="fr">Indicatif radio</span><span lang="en">Call sign</span></dt><dd>FNZR</dd></div>
       <div><dt>IMO</dt><dd>1108134</dd></div>
       <div><dt>MMSI</dt><dd>228483900</dd></div>
     </dl>
-    <p><a href="https://selar.cc/fr/pages/the-ship">Visiter le navire chez SELAR</a></p>
+    <p><a href="https://selar.cc/pages/the-ship"><span lang="fr">Visiter le navire chez SELAR</span><span lang="en">Visit the ship on the SELAR website</span></a></p>
+  </section>
+
+  <section class="about">
+    <h2><span lang="fr">À propos de ce site</span><span lang="en">About this site</span></h2>
+    <p><span lang="fr">Un projet personnel, fait par passion pour ce navire. Il n’a aucun but commercial et aucun lien officiel avec SELAR.</span><span lang="en">A personal project, made out of passion for this ship. It is not commercial and has no official link with SELAR.</span></p>
+    <p><span lang="fr">Tout est donné à titre purement informatif : les positions peuvent être en retard, incomplètes ou fausses, et une partie est estimée. Ne pas utiliser pour la navigation.</span><span lang="en">Everything here is for information only: positions may be late, incomplete or wrong, and some are estimates. Do not use it for navigation.</span></p>
+    <p><span lang="fr">Une idée d’amélioration, une question, ou quelque chose qui gêne sur ce site ? Écrivez à</span><span lang="en">An idea, a question, or something on this site that bothers you? Write to</span> <a class="email" href="mailto:captain-arctic@hri.simplelogin.com">captain-arctic@hri.simplelogin.com</a>.</p>
+    <p><span lang="fr">Le code est public :</span><span lang="en">The code is public:</span> <a href="https://github.com/hrialan/captain-arctic">GitHub, hrialan/captain-arctic</a></p>
   </section>
 
   <footer class="small">
-    <p>Site indépendant, sans lien officiel avec SELAR. Ne pas utiliser pour la navigation. Les dessins du navire sont des illustrations.</p>
-    <p>Les positions sont les signaux AIS publics du navire, relevés toutes les 3 heures. Au large, il peut rester invisible plusieurs jours.</p>
-    <p>Positions : <a href="https://openwaters.io/ais/">Open Waters AIS</a>, contributeurs <a href="https://www.aishub.net">AISHub</a>. Data delivered by <a href="https://www.barentswatch.no">BarentsWatch</a>. Météo : <a href="https://open-meteo.com/">Open-Meteo</a>. Activité géomagnétique : NOAA. Terres, glaciers et profondeurs : Natural Earth. <a href="https://github.com/hrialan/captain-arctic">Code source</a></p>
+    <p><span lang="fr">Les positions sont les signaux AIS publics du navire, relevés toutes les 3 heures. Au large, il peut rester invisible plusieurs jours. Les dessins du navire sont des illustrations.</span><span lang="en">Positions are the ship’s public AIS signals, collected every 3 hours. Offshore, it can stay invisible for several days. Drawings of the ship are illustrations.</span></p>
+    <p><span lang="fr">Positions :</span><span lang="en">Positions:</span> <a href="https://openwaters.io/ais/">Open Waters AIS</a>, <span lang="fr">contributeurs</span><span lang="en">contributors to</span> <a href="https://www.aishub.net">AISHub</a>. Data delivered by <a href="https://www.barentswatch.no">BarentsWatch</a>. <span lang="fr">Météo :</span><span lang="en">Weather:</span> <a href="https://open-meteo.com/">Open-Meteo</a>. <span lang="fr">Activité géomagnétique : NOAA. Terres, glaciers et profondeurs : Natural Earth.</span><span lang="en">Geomagnetic activity: NOAA. Land, glaciers and depths: Natural Earth.</span></p>
   </footer>
 </main>
 
 <div class="chart">
-  <div id="map" role="region" aria-label="Carte de la route du navire"></div>
-  <div class="views" id="views" role="group" aria-label="Affichage de la carte" hidden>
-    <button type="button" data-view="trip" aria-pressed="true">Trajet</button>
-    <button type="button" data-view="ship" aria-pressed="false">Navire</button>
+  <div id="map" role="region" data-fr="Carte de la route du navire" data-en="Map of the ship’s route" aria-label="Carte de la route du navire"></div>
+  <div class="views" id="views" role="group" data-fr="Affichage de la carte" data-en="Map view" aria-label="Affichage de la carte" hidden>
+    <button type="button" data-view="trip" aria-pressed="true"><span lang="fr">Trajet</span><span lang="en">Route</span></button>
+    <button type="button" data-view="ship" aria-pressed="false"><span lang="fr">Navire</span><span lang="en">Ship</span></button>
     <button type="button" data-view="globe" aria-pressed="false">Globe</button>
-    <button type="button" id="wind" aria-pressed="false" hidden>Vent</button>
+    <button type="button" id="wind" aria-pressed="false" hidden><span lang="fr">Vent</span><span lang="en">Wind</span></button>
   </div>
   <div class="replay" id="replay" hidden>
     <button id="play" type="button">Rejouer</button>
-    <input id="time" type="range" min="0" step="0.01" aria-label="Moment du voyage">
+    <input id="time" type="range" min="0" step="0.01" data-fr="Moment du voyage" data-en="Moment of the voyage" aria-label="Moment du voyage">
     <output id="when"></output>
   </div>
 </div>
