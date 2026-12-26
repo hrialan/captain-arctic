@@ -17,6 +17,8 @@ A live tracker for [Captain Arctic](https://selar.cc/pages/the-ship), a 70-metre
 - **Scene**: a drawing of the ship under its real sky. Sun, clouds, rain, snow, swell and northern lights follow the actual conditions, and the colours of the whole page follow the sun.
 - **Logbook**: departures, arrivals, outings and landmarks, deduced from the track.
 
+It can be installed on a phone as an app, from the button under the position.
+
 ## How it works
 
 There is no server, no build step and no runtime dependency to install.
@@ -46,6 +48,7 @@ The `data` branch holds the history of the voyage. Do not delete it.
 | `docs/data/` | Coastlines, glaciers, sea depths and expedition dates |
 | `docs/vendor/` | MapLibre GL JS and the Familjen Grotesk font, with their licences |
 | `scripts/stamp.mjs` | Fingerprints of the scripts and styles, so browsers never mix two releases |
+| `scripts/icons.mjs` | Draws the app icons |
 | `test/` | Unit tests |
 
 ## Development

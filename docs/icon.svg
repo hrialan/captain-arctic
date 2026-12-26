@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#a9cdd6"/><circle cx="50" cy="15" r="5" fill="#fff6d8"/><g transform="translate(6.5 48) scale(.73)"><path d="M11 -11V-48H13.4Q16 -44 16.2 -38V-11zM21.6 -11V-48H24Q26.6 -44 26.8 -38V-11zM32.2 -11V-48H34.6Q37.2 -44 37.400000000000006 -38V-11zM42.8 -11V-48H45.199999999999996Q47.8 -44 48 -38V-11zM53.4 -11V-48H55.8Q58.4 -44 58.6 -38V-11z" fill="#2a3345"/><path d="M13.4 -48Q16 -44 16.2 -38H14Q13.6 -43 12 -48zM24 -48Q26.6 -44 26.8 -38H24.6Q24.200000000000003 -43 22.6 -48zM34.6 -48Q37.2 -44 37.400000000000006 -38H35.2Q34.800000000000004 -43 33.2 -48zM45.199999999999996 -48Q47.8 -44 48 -38H45.8Q45.4 -43 43.8 -48zM55.8 -48Q58.4 -44 58.6 -38H56.4Q56 -43 54.4 -48z" fill="#2f5fe0"/><path d="M0 -7L3.5 3H65L70 -9.5L62 -8L60 -11.5H9L8 -7z" fill="#18213f"/><path d="M34 -10h8v4h-8z" fill="#f4592b"/></g><path d="M0 48.5q8 -2.4 16 0t16 0t16 0t16 0V64H0z" fill="#2a6d83"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2f7fae"/><stop offset=".55" stop-color="#a9d6dc"/><stop offset=".76" stop-color="#ffe3b0"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#2d7f99"/><stop offset="1" stop-color="#0f3a52"/></linearGradient>
+    <linearGradient id="hull" x2="0" y2="1"><stop offset=".45" stop-color="#18213f"/><stop offset="1" stop-color="#2f5fe0"/></linearGradient>
+  </defs>
+  <path d="M0 0H512V512H0z" fill="url(#sky)"/>
+  <circle cx="256" cy="238.6" r="135.70000000000002" fill="#fff4cf"/>
+  <g transform="translate(49.5 384) scale(5.9)">
+    <path d="M9.2 -11V-49H12.799999999999999Q16.2 -44 16.4 -37V-11zM19.9 -11V-49H23.5Q26.9 -44 27.099999999999998 -37V-11zM30.6 -11V-49H34.2Q37.6 -44 37.800000000000004 -37V-11zM41.3 -11V-49H44.9Q48.3 -44 48.5 -37V-11zM52 -11V-49H55.6Q59 -44 59.2 -37V-11z" fill="#232c40"/>
+    <path d="M12.399999999999999 -49H12.799999999999999Q16.2 -44 16.4 -37H13.799999999999999Q13.6 -44 11 -49zM23.099999999999998 -49H23.5Q26.9 -44 27.099999999999998 -37H24.5Q24.299999999999997 -44 21.7 -49zM33.800000000000004 -49H34.2Q37.6 -44 37.800000000000004 -37H35.2Q35 -44 32.4 -49zM44.5 -49H44.9Q48.3 -44 48.5 -37H45.9Q45.699999999999996 -44 43.099999999999994 -49zM55.2 -49H55.6Q59 -44 59.2 -37H56.6Q56.4 -44 53.8 -49z" fill="#3f74ff"/>
+    <path d="M0 -8.5L4 4H65L70.5 -11L62.5 -9.4L60 -13H8.4L7.4 -8.5z" fill="url(#hull)"/>
+    <path d="M31.6 -11.6h8.4q1.4 0 1.4 1.6v.6q0 2.2 -2.2 2.2h-6.8q-2.2 0 -2.2 -2.2v-.6q0 -1.6 1.4 -1.6z" fill="#ff6233"/>
+  </g>
+  <path d="M0 392q32 -16 64 0t64 0t64 0t64 0t64 0t64 0t64 0t64 0V512H0z" fill="url(#sea)"/>
+  <path d="M0 436q42 -15 85 0t85 0t85 0t86 0t86 0t85 0" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="7"/>
+</svg>

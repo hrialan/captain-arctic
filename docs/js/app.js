@@ -641,6 +641,33 @@ $('share').addEventListener('click', async () => {
   setTimeout(() => { $('share').textContent = shareLabel(); }, 2500);
 });
 
+/* ---------- Installation as an app ---------- */
+
+function setupInstall() {
+  const button = $('install'), help = $('install-help');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return; // already the app
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  let prompt = null;
+  button.hidden = !apple; // iOS has no install prompt: the button explains what to do
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    prompt = e;
+    button.hidden = false;
+  });
+  addEventListener('appinstalled', () => { button.hidden = true; });
+  button.addEventListener('click', async () => {
+    if (!prompt) {
+      help.hidden = !help.hidden;
+      button.setAttribute('aria-expanded', !help.hidden);
+      return;
+    }
+    prompt.prompt();
+    await prompt.userChoice;
+    prompt = null; // a prompt can be used only once
+    button.hidden = true;
+  });
+}
+
 /* ---------- Language ---------- */
 
 function showLanguage() {
@@ -740,7 +767,10 @@ const update = () => refresh().catch((e) => {
 
 drawBlueprint($('blueprint'));
 initLanguage();
+setupInstall();
 update();
 setInterval(update, 5 * 60 * 1000);
+// An installed app stays open in the background and has no reload button.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
 const showExpeditions = () => renderExpeditions().catch(() => $('expeditions').replaceChildren(el('li', tr('Le calendrier ne se charge pas.', 'The calendar cannot be loaded.'))));
 showExpeditions();

@@ -11,11 +11,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eef3f2">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Captain Arctic">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=96b9ca79">
+<link rel="stylesheet" href="style.css?v=416b4b38">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=0ea14bc1",
@@ -29,7 +32,7 @@
     "./js/wind.js": "./js/wind.js?v=193237ca"
   } }
 </script>
-<script type="module" src="js/app.js?v=16bf4aa8"></script>
+<script type="module" src="js/app.js?v=8cc26dcf"></script>
 </head>
 <body>
 <main>
@@ -47,7 +50,11 @@
     <p id="seen" class="seen"></p>
     <p id="silence" class="note" hidden></p>
     <dl class="figures" id="figures"></dl>
-    <button id="share" class="quiet needs-position" type="button">Partager la position</button>
+    <div class="actions">
+      <button id="share" class="quiet needs-position" type="button">Partager la position</button>
+      <button id="install" class="quiet" type="button" aria-expanded="false" aria-controls="install-help" hidden><span lang="fr">Installer l’app</span><span lang="en">Install the app</span></button>
+    </div>
+    <p id="install-help" class="note" hidden><span lang="fr">Dans Safari, ouvrir le menu Partager, puis choisir « Sur l’écran d’accueil ».</span><span lang="en">In Safari, open the Share menu, then choose “Add to Home Screen”.</span></p>
   </section>
 
   <section id="journey" hidden>
