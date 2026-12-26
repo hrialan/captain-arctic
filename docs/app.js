@@ -1,5 +1,6 @@
 import * as maplibregl from './vendor/maplibre-gl.mjs';
 import { drawBlueprint, drawScene } from './scene.js';
+import { drawMiniShip } from './ship.js';
 import { sunChart, timeChart, windRose } from './charts.js';
 import { $, DAY_TIME, date, el, nf, svgEl } from './dom.js';
 import {
@@ -322,13 +323,10 @@ function dot(className) {
   return e;
 }
 
-/** Tiny side view of the ship, floating above its position. Drawn bow to the right. */
+/** Small ship floating above its position. Drawn bow to the right. */
 function miniShip() {
   const e = el('div', null, 'mini-ship');
-  const wings = [2, 11.6, 21.2, 30.8, 40.4].map((x) => `M${x} -10V-37Q${x + 0.8} -42 ${x + 5.4} -42V-10z`).join('');
-  const shape = `${wings}M50 -10L51 -18H58L61 -10zM0 -9H57L70 -12L64 0H4z`;
-  e.append(svgEl('svg', { viewBox: '-4 -46 78 50', width: 36, height: 23 },
-    svgEl('path', { d: shape, class: 'halo' }), svgEl('path', { d: shape, class: 'shape' }), svgEl('path', { d: 'M2.4 -4H66L64 0H4z', class: 'stripe' })));
+  e.append(drawMiniShip());
   return e;
 }
 function face(cog) {

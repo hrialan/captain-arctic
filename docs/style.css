@@ -10,21 +10,21 @@
   --paper: #eef3f2; --ink: #12313f; --soft: #4b6572; --line: #c5d3d5; --wash: #dde8e8;
   --accent: #c23c12; --sky-top: #6fb0cb; --sky-low: #e9f1ea; --glow: #fff3c4;
   --sea-far: #7fb3c1; --sea-mid: #3f7f94; --sea-near: #1f5a70;
-  --wing: #1d2a35; --wing-line: #45586a; --hull: #131c24; --keel: #2f7fc1; --deck: #f4f5f1; --window: #31485a;
+  --panel-a: #2b3340; --panel-b: #465060; --navy: #18213f; --blue: #2f5fe0; --edge: #56679a; --window: #dcecf4;
   color-scheme: light;
 }
 [data-light='twilight'] {
   --paper: #33355c; --ink: #fbeee4; --soft: #cbc3d6; --line: #575985; --wash: #3e406b;
   --accent: #ffa27a; --sky-top: #4a4b82; --sky-low: #f3a587; --glow: #ffd9a8;
   --sea-far: #8a6f94; --sea-mid: #4a4577; --sea-near: #2b2c55;
-  --wing: #1c1d3b; --wing-line: #43446f; --hull: #14152c; --keel: #3d6fb5; --deck: #d9c5c4; --window: #ffd98a;
+  --panel-a: #24233f; --panel-b: #4d4668; --navy: #191a3a; --blue: #4a5fd0; --edge: #a98ba0; --window: #ffdf9a;
   color-scheme: dark;
 }
 [data-light='night'] {
   --paper: #0e2436; --ink: #e6f0f0; --soft: #9fb7c1; --line: #28465a; --wash: #15304a;
   --accent: #ff8a5c; --sky-top: #0a1a2a; --sky-low: #24586a; --glow: #3f7f8a;
   --sea-far: #1c4a5c; --sea-mid: #123547; --sea-near: #0b2333;
-  --wing: #0b151f; --wing-line: #29414f; --hull: #060d14; --keel: #1f5f97; --deck: #8fa5ad; --window: #ffd27a;
+  --panel-a: #1b2836; --panel-b: #344656; --navy: #0c152b; --blue: #2b55c4; --edge: #4c6b86; --window: #ffd98c;
   color-scheme: dark;
 }
 
@@ -52,7 +52,7 @@ a:hover { color: var(--accent); }
 .no-position .needs-position { display: none; }
 
 /* Scene */
-.scene { display: block; width: 100%; height: clamp(230px, 34vh, 340px); }
+.scene { display: block; width: 100%; aspect-ratio: 3 / 2; }
 .scene ~ .now { margin-top: 28px; }
 .no-position .now, .loading .now { margin-top: 40px; }
 .sky-top { stop-color: var(--sky-top); }
@@ -68,34 +68,54 @@ a:hover { color: var(--accent); }
 .snow { fill: #fff; opacity: .85; animation: fall 9s linear infinite; }
 .aurora { animation: aurora 9s ease-in-out infinite alternate; }
 .wave { animation: drift 9s linear infinite; }
-.wave.far { fill: var(--sea-far); animation-duration: 16s; }
-.wave.mid { fill: var(--sea-mid); fill-opacity: .92; animation-duration: 10s; }
-.wave.near { fill: var(--sea-near); animation-duration: 8s; }
-.bob { transform-origin: 240px 220px; animation: bob 5.5s ease-in-out infinite alternate; }
+.wave.far { --water: var(--sea-far); animation-duration: 16s; }
+.wave.mid { --water: var(--sea-mid); animation-duration: 10s; }
+.wave.near { --water: var(--sea-near); animation-duration: 8s; }
+.water { fill: var(--water); }
+.crest { fill: none; stroke: #fff; stroke-opacity: .22; stroke-width: 1; }
+.foam { fill: #fff; opacity: .6; }
+.glitter path { stroke: var(--glow); stroke-width: 1.6; stroke-linecap: round; opacity: .8; animation: glitter 3.2s ease-in-out infinite alternate; }
+@keyframes glitter { from { opacity: .1; } to { opacity: .85; } }
+.bob { transform-origin: 240px 250px; animation: bob 5.5s ease-in-out infinite alternate; }
 @keyframes drift { to { transform: translateX(calc(-1 * var(--shift))); } }
 @keyframes bob { from { transform: translateY(var(--heave)) rotate(calc(-1 * var(--roll))); } to { transform: translateY(calc(-1 * var(--heave))) rotate(var(--roll)); } }
-@keyframes fall { to { transform: translateY(290px); } }
+@keyframes fall { to { transform: translateY(320px); } }
 @keyframes aurora { from { transform: translateX(-14px); opacity: .6; } to { transform: translateX(14px); opacity: 1; } }
 
-.wing { fill: var(--wing); stroke: var(--wing-line); stroke-width: .25; }
-.panel { stroke: var(--wing-line); stroke-width: .18; }
-.collar { fill: #ef5a2a; }
-.deck { fill: var(--deck); }
-.blueprint .deck { stroke: var(--soft); stroke-width: .25; }
-.blueprint .mast { stroke: var(--soft); }
-.mast { stroke: var(--hull); stroke-width: .5; fill: none; }
-.hull { fill: var(--hull); }
-.keel { fill: var(--keel); }
+/* Ship */
+.panel-a { stop-color: var(--panel-a); }
+.panel-b { stop-color: var(--panel-b); }
+.tip-a { stop-color: var(--navy); }
+.tip-b { stop-color: var(--blue); }
+.hull-a { stop-color: var(--navy); }
+.hull-b { stop-color: var(--blue); }
+.wing-grid { stroke: var(--navy); stroke-width: .11; fill: none; opacity: .8; }
+.wing-edge { stroke: var(--edge); stroke-width: .16; }
+.wing-shine { stroke: #cfe0ff; stroke-width: .22; fill: none; opacity: .75; stroke-linecap: round; }
+.navy, .house { fill: var(--navy); }
+.edge { stroke: var(--edge); stroke-width: .18; fill: none; }
+.recess { fill: #0a0f20; }
+.orange { fill: #f4592b; }
+.orange-dim { fill: #b9492b; }
+.boat-line { stroke: #a93312; stroke-width: .14; fill: none; }
+.davit { stroke: #e9eef0; stroke-width: .42; }
+.zodiac { fill: #aeb7bd; }
+.crane { stroke: #f4592b; stroke-width: .24; fill: none; }
+.rail { stroke: var(--edge); stroke-width: .12; fill: none; }
+.orange-rail { stroke: #e2623b; }
 .window { fill: var(--window); }
-.blueprint { display: block; width: 100%; margin: 8px 0 20px; }
-.blueprint text { font: 600 4px 'Familjen Grotesk', sans-serif; fill: var(--ink); }
-.dim { stroke: var(--soft); stroke-width: .3; fill: none; }
-[data-light='night'] .blueprint .wing { fill: #3a5566; stroke: #7f9aa6; }
-[data-light='night'] .blueprint .hull { fill: #48687a; }
-[data-light='night'] .blueprint .panel { stroke: #7f9aa6; }
-[data-light='twilight'] .blueprint .wing { fill: #5b5d8f; stroke: #9a9bc4; }
-[data-light='twilight'] .blueprint .hull { fill: #7577a8; }
-[data-light='twilight'] .blueprint .panel { stroke: #9a9bc4; }
+.mullion { stroke: var(--navy); stroke-width: .16; }
+.aerial { stroke: var(--navy); stroke-width: .2; fill: none; }
+.livery { font: 700 1.9px 'Familjen Grotesk', sans-serif; fill: #f4592b; }
+[data-light='night'] .scene .window, [data-light='twilight'] .scene .window { filter: drop-shadow(0 0 .5px #ffc65c); }
+
+/* The technical drawing keeps daylight colours on a light sheet. */
+.blueprint {
+  --panel-a: #2b3340; --panel-b: #465060; --navy: #18213f; --blue: #2f5fe0; --edge: #56679a; --window: #dcecf4;
+  display: block; width: 100%; margin: 12px 0 20px; padding: 10px; border-radius: 6px; background: #dbe7e9;
+}
+.blueprint > text { font: 600 3.4px 'Familjen Grotesk', sans-serif; fill: #12313f; }
+.dim { stroke: #4b6572; stroke-width: .22; fill: none; }
 
 /* Now */
 .ship-name { color: var(--accent); font-weight: 600; margin-bottom: 12px; }
@@ -199,11 +219,13 @@ button { font: inherit; font-weight: 600; border: 0; border-radius: 5px; cursor:
 .pointer, .spot { fill: var(--map-route); stroke: var(--map-halo); stroke-width: 1.6; paint-order: stroke; }
 .vessel.ghost .spot { fill: var(--map-halo); stroke: var(--map-route); stroke-width: 2; }
 .vessel.ghost .pointer { stroke-width: 0; }
-.mini-ship { width: 36px; height: 23px; pointer-events: none; }
+.mini-ship { width: 34px; height: 24px; pointer-events: none; }
 .mini-ship.west svg { transform: scaleX(-1); }
-.halo { fill: none; stroke: var(--map-halo); stroke-width: 6; stroke-linejoin: round; }
-.shape { fill: var(--map-ink); }
-.stripe { fill: var(--map-route); }
+.halo { fill: #fff; stroke: #fff; stroke-width: 3.2; stroke-linejoin: round; }
+.mini-wing { fill: #2a3345; }
+.mini-hull { fill: #18213f; }
+.mini-tip { fill: #2f5fe0; }
+.mini-boat { fill: #f4592b; }
 .ghost-label { color: var(--map-ink); font: 600 .8125rem/1.25 'Familjen Grotesk', sans-serif; pointer-events: none; white-space: nowrap; }
 
 .views { position: absolute; top: 20px; left: 20px; display: flex; gap: 2px; padding: 4px; background: var(--paper); border-radius: 8px; }
@@ -226,7 +248,6 @@ output { min-width: 8.5em; text-align: right; font-size: .9375rem; font-variant-
   .chart { order: -1; position: relative; height: 60vh; height: 60svh; min-height: 360px; }
   main { width: 100%; }
   section, footer { margin-left: 20px; margin-right: 20px; }
-  .scene { height: 230px; }
   .figures dd { font-size: 1.4375rem; }
   .views { top: 12px; left: 12px; }
   .views button { min-height: 44px; padding: 0 12px; }
@@ -239,5 +260,5 @@ output { min-width: 8.5em; text-align: right; font-size: .9375rem; font-variant-
 }
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
-  .wave, .bob, .rain, .snow, .aurora { animation: none; }
+  .wave, .bob, .rain, .snow, .aurora, .glitter path { animation: none; }
 }
