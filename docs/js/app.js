@@ -5,7 +5,7 @@ import { sunChart, timeChart, windRose } from './charts.js';
 import { getLang, locale, placeName, setLang, tr } from './i18n.js';
 import { $, DAY_TIME, date, el, nf, svgEl } from './dom.js';
 import {
-  ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade, TWILIGHT_STEPS,
+  ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade,
   pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom, sunEvents,
 } from './geo.js';
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
@@ -371,8 +371,7 @@ const graticule = collection([
 
 const depthColor = (c) => ['match', ['get', 'd'], ...DEPTHS.flatMap((d, i) => [d, c.sea[i + 1]]), c.sea[0]];
 
-// Opacity of each step of the twilight, for the wanted darkness once they are all on top of each other.
-const shade = (c) => 1 - (1 - c.shade) ** (1 / TWILIGHT_STEPS);
+const shade = (c) => ['*', c.shade, ['get', 'k']];
 
 function paint() {
   const c = MAP_COLORS[light];
@@ -465,7 +464,7 @@ function createMap() {
       sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 1.5, 0.75, 4, 0] },
       sources: {
         depth: source(collection([])), land: source('data/land-50m.json'), ice: source('data/ice.json'), parallels: source(parallelLines), graticule: source(graticule),
-        night: { ...source(nightShade(now())), maxzoom: 4 }, route: source(collection([])), guess: source(collection([])), ahead: source(collection([])),
+        night: { ...source(nightShade(now())), maxzoom: 4, tolerance: 0 }, route: source(collection([])), guess: source(collection([])), ahead: source(collection([])),
       },
       layers: [
         { id: 'sea', type: 'background', paint: { 'background-color': c.sea[0] } },

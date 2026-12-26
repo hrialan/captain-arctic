@@ -30,30 +30,57 @@ export function sunAltitude(t, p) {
 
 export const lightAt = (alt) => (alt > -0.8 ? 'day' : alt > -12 ? 'twilight' : 'night');
 
-/** Area of the Earth where the sun is lower than `altitude` degrees: a circle around the midnight point. */
-export function nightPolygon(t, altitude = 0) {
+/** Line where the sun is at this altitude: a circle around the midnight point, without a jump at the date line. */
+function sunLine(t, altitude) {
   const s = subsolar(t), radius = (90 + altitude) * RAD;
   const lat0 = -s.lat * RAD, lon0 = s.lon + 180;
-  const ring = [];
-  for (let b = 0; b <= 360; b++) {
+  const from = s.lat > 0 ? 180 : 0; // start towards the dark pole: lines around it are then centred on midnight
+  const at = (turn, previous) => {
+    const b = from + turn;
     const sin = Math.sin(lat0) * Math.cos(radius) + Math.cos(lat0) * Math.sin(radius) * Math.cos(b * RAD);
     let lon = lon0 + Math.atan2(Math.sin(b * RAD) * Math.sin(radius) * Math.cos(lat0), Math.cos(radius) - Math.sin(lat0) * sin) / RAD;
-    if (ring.length) lon -= 360 * Math.round((lon - ring.at(-1)[0]) / 360); // no jump at the date line
-    ring.push([lon, Math.asin(Math.max(-1, Math.min(1, sin))) / RAD]);
+    if (previous) lon -= 360 * Math.round((lon - previous[0]) / 360);
+    return [lon, Math.asin(Math.max(-1, Math.min(1, sin))) / RAD];
+  };
+  const points = [at(0)];
+  for (let b = 0; b < 360;) {
+    let step = 2, next = at(b + step, points.at(-1));
+    // Close to a pole, the longitude turns quickly: take smaller steps.
+    while (step > 0.02 && Math.abs(next[0] - points.at(-1)[0]) > 4) next = at(b + (step /= 2), points.at(-1));
+    points.push(next);
+    b += step;
   }
-  // Around a pole the line goes all the way round the Earth: close it along the pole.
-  const first = ring[0][0], end = ring.at(-1)[0];
-  if (Math.abs(end - first) > 180) {
-    const pole = s.lat > 0 ? -90 : 90;
-    for (let k = 0; k <= 36; k++) ring.push([end + ((first - end) * k) / 36, pole]);
-  }
-  ring.push(ring[0]);
-  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+  // True when the line goes all the way round a pole instead of closing on itself.
+  return { points, round: Math.abs(points.at(-1)[0] - points[0][0]) > 180, pole: s.lat > 0 ? -90 : 90 };
 }
 
-/** Nested areas from sunset to full night: drawn over each other, they fade like a real twilight. */
-export const TWILIGHT_STEPS = 9;
-export const nightShade = (t) => ({ type: 'FeatureCollection', features: Array.from({ length: TWILIGHT_STEPS }, (_, i) => nightPolygon(t, i * -2)) });
+/** Outline of the area darker than a sun line. */
+function outline({ points, round, pole }) {
+  if (!round) return [...points.slice(0, -1), points[0]];
+  const first = points[0][0], end = points.at(-1)[0];
+  return [...points, ...Array.from({ length: 37 }, (_, k) => [end + ((first - end) * k) / 36, pole]), points[0]];
+}
+
+const area = (rings, k) => ({ type: 'Feature', properties: { k }, geometry: { type: 'Polygon', coordinates: rings } });
+
+/** Side of the Earth where the sun is lower than `altitude` degrees. */
+export const nightPolygon = (t, altitude = 0) => area([outline(sunLine(t, altitude))], 1);
+
+const middle = (ring) => (Math.min(...ring.map(([lon]) => lon)) + Math.max(...ring.map(([lon]) => lon))) / 2;
+
+/** Twilight in thin bands side by side, from sunset (k near 0) to full night (k = 1). */
+export function nightShade(t) {
+  const STEPS = 36, DARK = -18;
+  const lines = Array.from({ length: STEPS + 1 }, (_, i) => sunLine(t, (DARK * i) / STEPS));
+  const bands = lines.slice(1).map((inner, i) => {
+    const outer = lines[i], k = (i + 0.5) / STEPS;
+    if (outer.round && inner.round) return area([[...outer.points, ...inner.points.slice().reverse(), outer.points[0]]], k);
+    const ring = outline(outer);
+    const hole = outline(inner), shift = 360 * Math.round((middle(ring) - middle(hole)) / 360);
+    return area([ring, hole.map(([lon, lat]) => [lon + shift, lat])], k);
+  });
+  return { type: 'FeatureCollection', features: [...bands, area([outline(lines[STEPS])], 1)] };
+}
 
 /** Sunrises and sunsets in a list of sun altitudes, one every 10 minutes: { at: position in the list, t, up }. */
 export function sunEvents(curve, start) {
