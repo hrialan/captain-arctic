@@ -30,7 +30,7 @@ const PLACES = [
 ];
 
 const state = { points: [], last: null, voyage: null, guess: null, weather: null, kp: null, weatherKey: null, depth: null };
-let map, vessel, ghost, ghostLabel, wind, light = 'day';
+let map, vessel, logo, ghost, ghostLabel, wind, light = 'day';
 
 async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -298,6 +298,7 @@ const depthColor = (c) => ['match', ['get', 'd'], ...DEPTHS.flatMap((d, i) => [d
 function paint() {
   const c = MAP_COLORS[light];
   document.documentElement.style.setProperty('--map-ink', c.ink);
+  document.documentElement.style.setProperty('--map-halo', light === 'day' ? '#ffffff' : c.space);
   document.documentElement.style.setProperty('--map-route', c.route);
   $('map').style.background = c.space;
   if (wind) wind.color = c.wind;
@@ -313,13 +314,26 @@ function paint() {
   for (const id of ['route', 'gaps', 'guess', 'ahead']) set(id, 'line-color', c.route);
 }
 
-function hull(className) {
+/** Exact position: a dot with a pointer showing the course. */
+function dot(className) {
   const e = el('div', null, className);
-  const svg = svgEl('svg', { viewBox: '-14 -29 28 58', width: 28, height: 58 });
-  svg.append(svgEl('path', { d: 'M0 -27C8 -16 11 -6 11 4V25H-11V4C-11 -6 -8 -16 0 -27z', class: 'body' }));
-  for (let i = 0; i < 5; i++) svg.append(svgEl('path', { d: `M-6 ${-10 + i * 7.5}H6`, class: 'sail' }));
-  e.append(svg);
+  e.append(svgEl('svg', { viewBox: '-12 -12 24 24', width: 24, height: 24 },
+    svgEl('path', { d: 'M0 -11L3.6 -5.4H-3.6z', class: 'pointer' }), svgEl('circle', { r: 4.2, class: 'spot' })));
   return e;
+}
+
+/** Tiny side view of the ship, floating above its position. Drawn bow to the right. */
+function miniShip() {
+  const e = el('div', null, 'mini-ship');
+  const wings = [2, 11.6, 21.2, 30.8, 40.4].map((x) => `M${x} -10V-37Q${x + 0.8} -42 ${x + 5.4} -42V-10z`).join('');
+  const shape = `${wings}M50 -10L51 -18H58L61 -10zM0 -9H57L70 -12L64 0H4z`;
+  e.append(svgEl('svg', { viewBox: '-4 -46 78 50', width: 36, height: 23 },
+    svgEl('path', { d: shape, class: 'halo' }), svgEl('path', { d: shape, class: 'shape' }), svgEl('path', { d: 'M2.4 -4H66L64 0H4z', class: 'stripe' })));
+  return e;
+}
+function face(cog) {
+  logo.getElement().classList.toggle('west', cog !== null && cog > 180);
+  logo.setOffset([0, Math.cos(((cog ?? 0) * Math.PI) / 180) > 0.6 ? -16 : -10]); // leave room for a pointer aimed north
 }
 
 const marker = (element, options) => new maplibregl.Marker({ element, opacityWhenCovered: 0, ...options });
@@ -367,9 +381,10 @@ function createMap() {
   for (const [lat, name] of parallels) {
     for (const lon of lat > 60 ? [-5] : [-30, 72]) marker(el('div', name, 'place line-name'), { anchor: 'bottom', offset: [0, -4] }).setLngLat([lon, lat]).addTo(map);
   }
-  ghost = marker(hull('vessel ghost'), { rotationAlignment: 'map' }).setLngLat(lngLat(last));
-  ghostLabel = marker(el('div', 'Position estimée', 'ghost-label'), { anchor: 'top', offset: [0, 26] }).setLngLat(lngLat(last));
-  vessel = marker(hull('vessel'), { rotationAlignment: 'map' }).setLngLat(lngLat(last)).addTo(map);
+  ghost = marker(dot('vessel ghost'), { rotationAlignment: 'map' }).setLngLat(lngLat(last));
+  ghostLabel = marker(el('div', 'Position estimée', 'ghost-label'), { anchor: 'top', offset: [0, 11] }).setLngLat(lngLat(last));
+  vessel = marker(dot('vessel'), { rotationAlignment: 'map' }).setLngLat(lngLat(last)).addTo(map);
+  logo = marker(miniShip(), { anchor: 'bottom', offset: [0, -10] }).setLngLat(lngLat(last)).addTo(map);
 
   // Fjords need the detailed coastline, which is heavy: load it only when zooming in.
   const detail = () => {
@@ -448,6 +463,8 @@ function showAt(index) {
   map.getSource('route')?.setData(routeGeoJson([...points.slice(0, i + 1), ...tip]));
   map.getSource('guess')?.setData(collection(end && guess ? [line(guess.path.map(lngLat))] : []));
   vessel.setLngLat(lngLat(p)).setRotation(a.cog ?? 0);
+  logo.setLngLat(lngLat(p));
+  face(a.cog);
   for (const m of [ghost, ghostLabel]) {
     if (end && guess) m.setLngLat(lngLat(guess)).addTo(map);
     else m.remove();
