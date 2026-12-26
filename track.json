@@ -4,10 +4,10 @@
   "imo": 1108134,
   "mmsi": 228483900
  },
- "checked": "2026-12-26T18:01:29Z",
+ "checked": "2026-12-26T23:34:41Z",
  "sources": {
   "barentswatch": "ok",
-  "openwaters": "ok"
+  "openwaters": "error"
  },
  "attribution": {
   "aishub": "Open Waters AIS (https://openwaters.io/ais/). AISHub (https://www.aishub.net)"
