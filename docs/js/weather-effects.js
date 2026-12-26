@@ -112,7 +112,7 @@ export function spray(rnd, x, y, power) {
     drop.style.setProperty('--x', `${f(Math.cos(angle) * speed)}px`);
     drop.style.setProperty('--y', `${f(-Math.sin(angle) * speed)}px`);
     drop.style.setProperty('--back', `${f(Math.cos(angle) * speed - 30 - power * 55)}px`); // blown back by the wind
-    drop.style.animationDelay = `${f(rnd() * 0.35)}s`;
+    drop.style.setProperty('--late', `${f(rnd() * 0.35)}s`);
     g.append(drop);
   }
   return layer('spray', g);

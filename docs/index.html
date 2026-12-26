@@ -22,13 +22,16 @@
     const query = new URLSearchParams(location.search), root = document.documentElement;
     let seen = true;
     try { seen = localStorage.getItem('arrived'); localStorage.setItem('arrived', 1); } catch { /* storage unavailable */ }
+    let lang = query.get('lang');
+    try { lang ??= localStorage.getItem('lang'); } catch { /* storage unavailable */ }
+    root.lang = (lang ?? navigator.language).startsWith('fr') ? 'fr' : 'en';
     if ((seen && !query.has('intro')) || query.has('demo') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     history.replaceState(null, '', location.pathname); // reloading or sharing the page does not play it again
     root.classList.add('intro');
     document.querySelector('meta[name="theme-color"]').content = '#040a13';
     if (query.has('intro')) root.dataset.arrival = 'asked';
-    // Too slow to load? Show the page instead of a black sky.
-    setTimeout(() => { if (!root.classList.contains('arriving')) root.classList.remove('intro'); }, query.has('intro') ? 25000 : 6000);
+    // Too slow to load? Show the page instead of a waiting screen.
+    setTimeout(() => { if (!root.classList.contains('arriving')) root.classList.remove('intro'); }, query.has('intro') ? 25000 : 8000);
   })();
 </script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -39,7 +42,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=98db8ef5">
+<link rel="stylesheet" href="style.css?v=a1c4a06d">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=c9cd9216",
@@ -47,24 +50,33 @@
     "./js/forecast.js": "./js/forecast.js?v=73b6b9e8",
     "./js/geo.js": "./js/geo.js?v=5a8dd18b",
     "./js/i18n.js": "./js/i18n.js?v=3c8d2a11",
-    "./js/intro.js": "./js/intro.js?v=bb519379",
-    "./js/scene.js": "./js/scene.js?v=8263ddd6",
+    "./js/intro.js": "./js/intro.js?v=a78e2c4e",
+    "./js/scene.js": "./js/scene.js?v=588101be",
     "./js/ship.js": "./js/ship.js?v=47be9903",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
-    "./js/weather-effects.js": "./js/weather-effects.js?v=1ffa6aa6",
+    "./js/weather-effects.js": "./js/weather-effects.js?v=d2604dea",
     "./js/wind.js": "./js/wind.js?v=54644673"
   } }
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="modulepreload" href="vendor/maplibre-gl.mjs">
-<script type="module" src="js/app.js?v=fee7113b"></script>
+<script type="module" src="js/app.js?v=46dc63f4"></script>
 </head>
 <body>
 <noscript><p class="demo">Ce site a besoin de JavaScript. This site needs JavaScript.</p></noscript>
 <div id="intro" class="arrival" aria-hidden="true">
-  <p class="arrival-name">Captain Arctic</p>
-  <p class="arrival-miles"><b id="intro-miles">0</b> <span lang="fr">milles</span><span lang="en">nautical miles</span></p>
-  <p class="arrival-note"><span lang="fr">jusqu’à Tromsø, par la route la plus probable</span><span lang="en">to Tromsø, by the most likely route</span></p>
+  <div class="arrival-wait">
+    <svg class="arrival-ship" viewBox="-2 -50 74 53" aria-hidden="true"><path fill="#8fa3b8" d="M11 -11V-48H13.4Q16 -44 16.2 -38V-11zM21.6 -11V-48H24Q26.6 -44 26.8 -38V-11zM32.2 -11V-42.5H34.6Q37.2 -38.5 37.4 -32.5V-11zM42.8 -11V-48H45.2Q47.8 -44 48 -38V-11zM53.4 -11V-48H55.8Q58.4 -44 58.6 -38V-11z"/><path fill="#e8f0f3" d="M0 -7L3.5 1H65L70 -9.5L62 -8L60 -11.5H9L8 -7z"/><path fill="#4f7dff" d="M2.2 -2.2H66.6L65 1H3.5z"/><path fill="#ff6b3d" d="M34 -10h8v4h-8z"/></svg>
+    <p class="arrival-name">Captain Arctic</p>
+    <p class="arrival-title"><span lang="fr">Où est-il en ce moment ?</span><span lang="en">Where is it right now?</span></p>
+    <p class="arrival-about"><span lang="fr">Un voilier de 70 mètres à cinq ailes solaires, construit pour explorer l’Arctique.</span><span lang="en">A 70-metre sailing ship with five solar wings, built to explore the Arctic.</span></p>
+    <p class="arrival-status" id="intro-status"><span lang="fr">Recherche de sa position…</span><span lang="en">Looking for its position…</span></p>
+  </div>
+  <div class="arrival-go">
+    <p class="arrival-name">Captain Arctic</p>
+    <p class="arrival-miles"><b id="intro-miles">0</b> <span lang="fr">milles</span><span lang="en">nautical miles</span></p>
+    <p class="arrival-note"><span lang="fr">jusqu’à Tromsø, par la route la plus probable</span><span lang="en">to Tromsø, by the most likely route</span></p>
+  </div>
 </div>
 <main>
   <div id="scene" class="scene needs-position" role="img" data-fr="Illustration du navire dans la lumière et la mer du moment" data-en="Illustration of the ship in the current light and sea" aria-label="Illustration du navire dans la lumière et la mer du moment"></div>
@@ -155,6 +167,8 @@
 </main>
 
 <div class="chart">
+  <svg class="arrival-globe" viewBox="0 0 100 100" aria-hidden="true"><g class="meridians"><circle cx="50" cy="50" r="31.5"/><ellipse cx="50" cy="50" rx="10.8" ry="31.5"/><ellipse cx="50" cy="50" rx="22.3" ry="31.5"/><path d="M50 18.500V81.500M18.500 50H81.500M22.700 34.250H77.300M22.700 65.750H77.300"/></g></svg>
+  <svg class="arrival-globe turning" viewBox="0 0 100 100" aria-hidden="true"><path class="sweep" d="M50 16.500A33.500 33.500 0 0 1 79 33.250"/></svg>
   <div id="map" role="region" data-fr="Carte de la route du navire" data-en="Map of the ship’s route" aria-label="Carte de la route du navire"></div>
   <div class="views" id="views" role="group" data-fr="Affichage de la carte" data-en="Map view" aria-label="Affichage de la carte" hidden>
     <button type="button" data-view="trip" aria-pressed="true"><span lang="fr">Trajet</span><span lang="en">Route</span></button>

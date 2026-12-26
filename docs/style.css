@@ -80,7 +80,7 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .storm-low { stop-color: var(--storm-low); }
 .bank-top { stop-color: var(--bank); }
 .bank-low { stop-color: var(--bank); stop-opacity: .3; }
-.bank { animation: drift 55s linear infinite; }
+.bank { animation: drift 55s linear calc(-1 * var(--clock)) infinite; }
 .bank.back { opacity: .4; animation-duration: 80s; }
 .bank.middle { opacity: .6; }
 .bank.front { opacity: .85; animation-duration: 40s; }
@@ -93,7 +93,8 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 @keyframes mist { from { transform: translateX(calc(-90 * var(--u))); } to { transform: translateX(calc(90 * var(--u))); } }
 .murk { fill: var(--murk); }
 .whitecap { fill: #f4fafb; }
-.spray circle { fill: #fff; opacity: 0; animation: spray 9s ease-out infinite; }
+/* Thrown up when the bow is at its lowest. */
+.spray circle { fill: #fff; opacity: 0; animation: spray var(--period) ease-out calc(var(--phase) * var(--period) * -1 - var(--clock) + var(--late)) infinite; }
 @keyframes spray {
   0%, 44% { transform: translate(0, 0) scale(.5); opacity: 0; }
   47% { opacity: .95; }
@@ -114,9 +115,9 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .gloomy { --window: #ffdf9a; }
 .demo { padding: 8px 36px; background: var(--accent); color: var(--paper); font-size: .9375rem; font-weight: 600; }
 .aurora { animation: aurora 9s ease-in-out infinite alternate; }
-.wave { animation: drift 9s linear infinite; }
+.wave { animation: drift var(--period) linear calc(-1 * var(--clock)) infinite; }
 .wave.far { --water: var(--sea-far); animation-duration: 16s; }
-.wave.mid { --water: var(--sea-mid); animation-duration: 10s; }
+.wave.mid { --water: var(--sea-mid); }
 .wave.near { --water: var(--sea-near); animation-duration: 8s; }
 .water { fill: var(--water); }
 .crest { fill: none; stroke: #fff; stroke-opacity: .22; stroke-width: 1; }
@@ -125,9 +126,13 @@ html[lang='fr'] span[lang='en'], html[lang='en'] span[lang='fr'] { display: none
 .glitter + .glitter { animation-delay: -1.3s; animation-duration: 2.7s; }
 .glitter + .glitter + .glitter { animation-delay: -2.4s; animation-duration: 3.9s; }
 @keyframes glitter { from { opacity: .1; } to { opacity: .85; } }
-.bob { transform-origin: 50% 78%; animation: bob 4.5s ease-in-out infinite alternate; }
+/* Two sine waves, on the period of the swell. */
+.heave, .pitch { animation: heave calc(var(--period) / 2) cubic-bezier(.37, 0, .63, 1) calc(var(--phase) * var(--period) * -1 - var(--clock)) infinite alternate; }
+.pitch { animation-name: pitch; transform-origin: 48% 80.6%; }
+.pitch.slow { animation-duration: 11.7s; }
 @keyframes drift { to { transform: translateX(calc(-1 * var(--shift) * var(--u))); } }
-@keyframes bob { from { transform: translateY(calc(var(--heave) * var(--u))) rotate(calc(-1 * var(--roll))); } to { transform: translateY(calc(-1 * var(--heave) * var(--u))) rotate(var(--roll)); } }
+@keyframes heave { from { transform: translateY(calc(-1 * var(--rise) * var(--u))); } to { transform: translateY(calc(var(--rise) * var(--u))); } }
+@keyframes pitch { from { transform: rotate(calc(-1deg * var(--angle))); } to { transform: rotate(calc(1deg * var(--angle))); } }
 @keyframes fall { to { transform: translate(calc(var(--dx) * var(--u)), calc(320 * var(--u))); } }
 @keyframes aurora { from { transform: translateX(calc(-14 * var(--u))); opacity: .6; } to { transform: translateX(calc(14 * var(--u))); opacity: 1; } }
 
@@ -346,12 +351,32 @@ main, .views, .replay, #map .maplibregl-control-container { transition: opacity 
 .intro .views, .intro .replay, .intro .maplibregl-control-container, .intro .region, .intro .place:not(.finish), .intro .ghost-label, .intro .ghost { opacity: 0 !important; }
 .intro .views, .intro .replay { transform: translateY(12px); }
 .intro .arrival {
-  display: block; position: fixed; z-index: 1; left: 36px; width: calc(max(400px, 33vw) - 36px); top: 50%; transform: translateY(-50%);
+  display: block; position: fixed; z-index: 1; left: 36px; width: calc(max(400px, 33vw) - 36px); top: 50%; transform: translateY(-50%); min-height: 260px;
   color: #f2f7f8;
 }
-.arrival-miles, .arrival-note { opacity: 0; transition: opacity .6s; }
-.on .arrival-miles, .on .arrival-note { opacity: 1; }
-.arriving .arrival:not(.on) .arrival-name { opacity: 0; transition: opacity .5s; }
+.arrival-wait, .arrival-go { transition: opacity .6s; }
+.arrival-go { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0; }
+.on .arrival-wait { opacity: 0; }
+.on .arrival-go { opacity: 1; transition-delay: .35s; }
+.arrival-ship { display: block; width: 132px; margin: 0 0 22px -4px; transform-origin: 50% 90%; animation: cradle 3.2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+@keyframes cradle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+.arrival-title { margin: 4px 0 12px; font-size: clamp(2.25rem, 3.6vw, 3.25rem); line-height: 1.02; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
+.arrival-about { max-width: 25em; color: #b8cad2; }
+.arrival-status { display: flex; gap: 12px; align-items: baseline; min-height: 3em; margin-top: 22px; font-weight: 600; }
+.arrival-status::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff8a5c; animation: beacon 1s ease-in-out infinite alternate; }
+.found .arrival-status::before { background: #62d9a5; animation: none; }
+@keyframes beacon { from { opacity: 1; transform: scale(1); } to { opacity: .35; transform: scale(.6); } }
+/* Outline of the Earth, exactly where the real one appears. */
+.arrival-globe { display: none; position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #7fb0c4; stroke-width: .22; pointer-events: none; transition: opacity 1s; }
+.intro .arrival-globe { display: block; }
+.arriving .arrival-globe { opacity: 0; }
+.arrival-globe .meridians { opacity: .4; }
+.arrival-globe .sweep { stroke: #ff8a5c; stroke-width: .7; stroke-linecap: round; }
+.arrival-globe.turning { animation: turn 2.4s linear infinite; }
+/* Short screens: no room for everything. */
+@media (max-height: 640px) and (max-width: 899px) { .arrival-ship { display: none; } }
+@media (max-height: 480px) and (orientation: landscape) { .intro .arrival-globe { display: none; } }
+@keyframes turn { to { transform: rotate(360deg); } }
 .arrival-name { color: #ff8a5c; font-weight: 600; font-size: 1.1875rem; }
 .arrival-miles { margin: 6px 0 10px; font-size: 1.5rem; font-weight: 600; line-height: 1; }
 .arrival-miles b { display: block; font-size: clamp(4rem, 8vw, 7rem); font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
@@ -360,7 +385,9 @@ main, .views, .replay, #map .maplibregl-control-container { transition: opacity 
 
 @media (max-width: 860px) {
   .intro main { transform: translateY(60px); }
-  .intro .arrival { left: 24px; right: 24px; width: auto; top: auto; bottom: 7svh; transform: none; }
+  .intro .arrival { left: 24px; right: 24px; width: auto; top: auto; bottom: 5svh; transform: none; }
+  .arrival-ship { width: 104px; margin-bottom: 12px; }
+  .arrival-status { margin-top: 14px; }
   body { display: flex; flex-direction: column; }
   .chart { order: -1; position: relative; height: 60vh; height: 60svh; min-height: 360px; }
   main { width: 100%; }

@@ -9,12 +9,30 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 const mix = (a, b, f) => a + (b - a) * f;
 
+const READ_MS = 2800, FOUND_MS = 1500; // time to read the waiting screen, and the position once it is found
+
 export const introWanted = () => root.classList.contains('intro');
 
 /** Zoom at which the whole Earth fits. MapLibre enlarges the globe away from the equator: this makes up for it. */
 export function globeZoom(map, lat) {
   const { clientWidth, clientHeight } = map.getContainer();
   return Math.log2((Math.min(clientWidth, clientHeight) / 215) * Math.cos((lat * Math.PI) / 180));
+}
+
+let found = 0;
+
+/** Tells on the waiting screen that the ship was found, and where it is going. */
+export function introFound(text) {
+  if (!introWanted() || found) return;
+  found = performance.now();
+  $('intro-status').textContent = text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0'); // numbers stay with their unit
+  $('intro').classList.add('found');
+}
+
+// While waiting, a touch opens the page at once.
+if (introWanted()) {
+  const open = () => { if (!root.classList.contains('arriving')) endIntro(); };
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, open, { once: true });
 }
 
 /** Shows the page. */
@@ -37,7 +55,13 @@ export async function playIntro(map, { from, miles, draw, fade, target }) {
   fade(1);
   // Start only with a complete Earth on screen.
   await Promise.race([map.once('idle'), new Promise((r) => { setTimeout(r, 2500); })]);
-  if (!introWanted()) return fade(0); // too late: the page is already visible
+  await new Promise((r) => { setTimeout(r, Math.max(READ_MS, found + FOUND_MS) - performance.now()); });
+  if (!introWanted()) { // too late: the page is already visible
+    draw(1);
+    fade(0);
+    map.jumpTo(target);
+    return;
+  }
   $('intro').classList.add('on');
   root.classList.add('arriving');
 

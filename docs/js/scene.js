@@ -1,9 +1,29 @@
 // The ship in the light, sea and sky it is probably living right now.
-import { layer, slidingLayer, svgEl } from './dom.js';
+import { el, layer, slidingLayer, svgEl } from './dom.js';
 import { drawShip } from './ship.js';
 import { fog, lightning, mood, precipitation, spindrift, spray, stormSky } from './weather-effects.js';
 
 const W = 480, H = 320, SEA = 252, SCALE = 4.55, SHIP_X = 80;
+const MIDSHIP = SHIP_X + 35 * SCALE;
+const SWELL = 350, PERIOD = 9; // length of the wave that carries the ship, and seconds it takes to pass
+
+/**
+ * Motion of the ship on that wave. It rises on the crest and tips on the slopes, a quarter of a period apart,
+ * slightly late because of its weight. Phases are in periods, on the clock shared with the waves.
+ */
+export function motion(amplitude) {
+  const slope = Math.atan((2 * Math.PI * amplitude) / SWELL) * (180 / Math.PI);
+  const crest = (MIDSHIP / SWELL) % 1 - 0.05;
+  return { heave: amplitude * 0.55, pitch: Math.min(7, slope * 0.42), heavePhase: crest, pitchPhase: crest + 0.25 };
+}
+
+/** Wraps an element in a sheet that moves on its own. */
+function mover(className, content, values) {
+  const e = el('div', null, `layer ${className}`);
+  for (const [name, value] of Object.entries(values)) e.style.setProperty(`--${name}`, value);
+  e.append(content);
+  return e;
+}
 
 /** Rolling wave. Crests get sharper as they grow, like real ones, and break when the wind is strong. */
 function wave(y, amplitude, length, className, { gloom, whitecaps }) {
@@ -97,10 +117,14 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
   const swell = Math.max(1.5, Math.min(32, (height / 2) * SCALE * 1.2)); // about the scale of the ship
   const rough = Math.min(1, height / 6);
   const place = `translate(${SHIP_X} ${(SEA + 6 + Math.min(1, height / 6) * 10).toFixed(1)}) scale(${SCALE})`;
-  const ship = svgEl('g', { transform: place }, drawShip('scene'));
-  const bob = layer('bob', ship);
-  bob.style.setProperty('--roll', `${Math.min(6.5, 0.25 + height * 0.62).toFixed(2)}deg`);
-  bob.style.setProperty('--heave', (swell * 0.5).toFixed(1));
+  const ship = layer('', svgEl('g', { transform: place }, drawShip('scene')));
+  const { heave, pitch, heavePhase, pitchPhase } = motion(swell * 0.75);
+  const tip = { angle: pitch.toFixed(2), phase: pitchPhase.toFixed(3) };
+  // A second, slower swing keeps the motion from looking like clockwork.
+  const afloat = mover('heave', mover('pitch', mover('pitch slow', ship, { angle: (pitch * 0.35).toFixed(2), phase: 0 }), tip), { rise: heave.toFixed(1), phase: heavePhase.toFixed(3) });
+  // Everything runs on the clock of the page: drawing the scene again does not make it jump.
+  box.style.setProperty('--clock', `${(performance.now() / 1000).toFixed(2)}s`);
+  box.style.setProperty('--period', `${PERIOD}s`);
 
   const mirror = svgEl('g', { mask: 'url(#mirror-mask)', opacity: Math.max(0, 1 - height / 3.5).toFixed(2) },
     svgEl('g', { filter: 'url(#ripple)' }, svgEl('g', { transform: `translate(${SHIP_X} ${SEA + 8}) scale(${SCALE} ${-SCALE * 0.36})` }, drawShip('mirror'))));
@@ -112,13 +136,13 @@ export function drawScene(box, { altitude, rising, weather, aurora }) {
     }
   }
   // The bow wave moves with the ship.
-  bob.append(svgEl('path', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2), d: `M${SHIP_X + 288} ${SEA + 9}q14 -9 22 -1q9 -3 14 3q-18 5 -36 -2z` }));
+  ship.append(svgEl('path', { class: 'foam', opacity: (0.6 * (1 - rough)).toFixed(2), d: `M${SHIP_X + 288} ${SEA + 9}q14 -9 22 -1q9 -3 14 3q-18 5 -36 -2z` }));
 
   const sea = { gloom: m.overcast, whitecaps: m.whitecaps };
   out.unshift(layer('sky', ...sky));
-  out.push(wave(SEA - 3, swell * 0.45, 150, 'far', sea), bob);
-  if (height > 2.8) out.push(spray(rnd, SHIP_X + 292, SEA + 4, Math.min(1, (height - 2) / 5)));
-  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, 210, 'mid', sea), layer('', mirror), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
+  out.push(wave(SEA - 3, swell * 0.45, 150, 'far', sea), afloat);
+  if (height > 2.8) out.push(mover('', spray(rnd, SHIP_X + 292, SEA + 4, Math.min(1, (height - 2) / 5)), tip));
+  out.push(wave(SEA + 9 + swell * 0.3, swell * 0.75, SWELL, 'mid', sea), mover('pitch', layer('', mirror), { ...tip, angle: (-pitch * 0.6).toFixed(2) }), ...(sunUp ? glitter.map((g) => layer('glitter', g)) : []), wave(SEA + 46 + swell * 0.35, swell, 280, 'near', sea));
   if (m.storm > 0.3) out.push(...spindrift(rnd, m, W, SEA));
   if (m.fog > 0.05) out.push(...fog(rnd, m, W, H, SEA));
   if (m.falling) out.push(...precipitation(rnd, m, W, H));

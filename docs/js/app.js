@@ -10,7 +10,7 @@ import {
 } from './geo.js';
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
-import { endIntro, globeZoom, introWanted, playIntro } from './intro.js';
+import { endIntro, globeZoom, introFound, introWanted, playIntro } from './intro.js';
 import { DEMOS } from './weather-effects.js';
 import { WindLayer } from './wind.js';
 
@@ -785,6 +785,7 @@ async function refresh() {
   if (atEnd && !frame) slider.value = points.length - 1;
 
   renderNow(state.checked);
+  introFound(`${$('headline').textContent}. ${$('seen').textContent}`);
   renderJourney();
   renderLight();
   renderLog();
