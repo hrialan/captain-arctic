@@ -282,7 +282,7 @@ output small { display: block; font-size: .8125rem; color: var(--soft); }
   section, footer { margin-left: 20px; margin-right: 20px; }
   .figures dd { font-size: 1.4375rem; }
   .region.sea { font-size: .8125rem; }
-  #map .maplibregl-ctrl-bottom-left { left: 16px; bottom: 78px; }
+  #map .maplibregl-ctrl-bottom-left { left: auto; right: 16px; bottom: 78px; }
   .rose { width: 128px; height: 128px; }
   .wind { grid-template-columns: 128px 1fr; gap: 16px; }
   .contrast dd, .conditions dd { font-size: 1.4375rem; }
