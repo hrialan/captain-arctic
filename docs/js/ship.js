@@ -2,32 +2,33 @@
 // waterline at y = 0.
 import { svgEl } from './dom.js';
 
-const WINGS = [14.8, 25.2, 35.6, 45.2, 53.4]; // aft edge of each wing
-const W = 5.5, FOOT = -13.6, TOP = -48.6;
+const W = 5.5, FOOT = -13.6, TOP = -48.6, JOINT = -30;
+// Aft edge, top and joint of each wing. The middle one is shorter: about 5 m, measured on photos.
+const WINGS = [[14.8, TOP, JOINT], [25.2, TOP, JOINT], [35.6, TOP + 5.2, JOINT + 2.2], [45.2, TOP, JOINT], [53.4, TOP, JOINT]];
 const HULL = 'M0 -6.6L0.5 -4.4L3.4 0.9H64.8L66.9 -1.6L70 -9.1Q64 -8.3 59.5 -7.4L56 -6.6H9.4Z';
 const n = (v) => +v.toFixed(2);
 
 // The two slots near the tip are real holes: the sky shows through (fill-rule evenodd).
-const wingPath = (x) => `M${x} ${FOOT}V${TOP}L${n(x + 2.9)} ${TOP + 0.35}Q${n(x + 4.9)} ${TOP + 3.2} ${n(x + 5.3)} ${TOP + 7.2}L${n(x + W)} ${TOP + 9}V${FOOT}Z`;
-const slots = (x) => `M${n(x + 3.9)} ${TOP + 6.5}h0.75v0.62h-0.75zM${n(x + 4.85)} ${TOP + 6.5}h0.4v0.62h-0.4z`;
+const wingPath = (x, top) => `M${x} ${FOOT}V${n(top)}L${n(x + 2.9)} ${n(top + 0.35)}Q${n(x + 4.9)} ${n(top + 3.2)} ${n(x + 5.3)} ${n(top + 7.2)}L${n(x + W)} ${n(top + 9)}V${FOOT}Z`;
+const slots = (x, top) => `M${n(x + 3.9)} ${n(top + 6.5)}h0.75v0.62h-0.75zM${n(x + 4.85)} ${n(top + 6.5)}h0.4v0.62h-0.4z`;
 
-function drawWing(x, id) {
+function drawWing([x, top, joint], id) {
   const g = svgEl('g', { class: 'wing' });
   const add = (name, attrs) => g.append(svgEl(name, attrs));
-  add('path', { d: wingPath(x) + slots(x), 'fill-rule': 'evenodd', fill: `url(#${id}-panel)`, class: 'wing-face' });
+  add('path', { d: wingPath(x, top) + slots(x, top), 'fill-rule': 'evenodd', fill: `url(#${id}-panel)`, class: 'wing-face' });
   // Solar panels: narrow columns, longer rows.
   let grid = '';
   for (let c = 1; c < 6; c++) {
-    const top = c < 4 ? TOP + 1.3 : TOP + 8.4;
-    grid += `M${n(x + c * 0.92)} ${n(top)}V${FOOT + 0.9}`;
+    const from = c < 4 ? top + 1.3 : top + 8.4;
+    grid += `M${n(x + c * 0.92)} ${n(from)}V${FOOT + 0.9}`;
   }
-  for (let y = TOP + 3.6; y < FOOT - 1; y += 2.3) grid += `M${x} ${n(y)}h${y < TOP + 8 ? 3.6 : W}`;
+  for (let y = top + 3.6; y < FOOT - 1; y += 2.3) grid += `M${x} ${n(y)}h${y < top + 8 ? 3.6 : W}`;
   add('path', { d: grid, class: 'wing-grid' });
   // Glossy blue trailing tip, cap, joint between the two halves, and foot.
-  add('path', { d: `M${n(x + 2.9)} ${TOP + 0.35}Q${n(x + 4.9)} ${TOP + 3.2} ${n(x + 5.3)} ${TOP + 6.3}H${n(x + 4.2)}Q${n(x + 4.1)} ${TOP + 3.4} ${n(x + 2.5)} ${TOP + 1.2}Z`, fill: `url(#${id}-tip)` });
-  add('path', { d: `M${n(x + 3.35)} ${TOP + 1.7}Q${n(x + 4.6)} ${TOP + 3.7} ${n(x + 4.8)} ${TOP + 6}`, class: 'wing-shine' });
-  add('path', { d: `M${x} ${TOP}L${n(x + 2.9)} ${TOP + 0.35}L${n(x + 3.4)} ${TOP + 1.2}H${x}ZM${x} ${TOP + 18.6}h${W}v0.9h${-W}zM${x} ${FOOT - 0.9}h${W}v0.9h${-W}z`, class: 'navy' });
-  add('path', { d: `M${n(x + 0.12)} ${TOP + 0.2}V${FOOT}`, class: 'wing-edge' });
+  add('path', { d: `M${n(x + 2.9)} ${n(top + 0.35)}Q${n(x + 4.9)} ${n(top + 3.2)} ${n(x + 5.3)} ${n(top + 6.3)}H${n(x + 4.2)}Q${n(x + 4.1)} ${n(top + 3.4)} ${n(x + 2.5)} ${n(top + 1.2)}Z`, fill: `url(#${id}-tip)` });
+  add('path', { d: `M${n(x + 3.35)} ${n(top + 1.7)}Q${n(x + 4.6)} ${n(top + 3.7)} ${n(x + 4.8)} ${n(top + 6)}`, class: 'wing-shine' });
+  add('path', { d: `M${x} ${n(top)}L${n(x + 2.9)} ${n(top + 0.35)}L${n(x + 3.4)} ${n(top + 1.2)}H${x}ZM${x} ${joint}h${W}v0.9h${-W}zM${x} ${FOOT - 0.9}h${W}v0.9h${-W}z`, class: 'navy' });
+  add('path', { d: `M${n(x + 0.12)} ${n(top + 0.2)}V${FOOT}`, class: 'wing-edge' });
   return g;
 }
 
@@ -42,11 +43,11 @@ export function drawShip(id) {
     svgEl('linearGradient', { id: `${id}-hull`, x1: 0, y1: 0, x2: 0, y2: 1 }, ...stops([0, 'hull-a'], [0.55, 'hull-a'], [1, 'hull-b']))));
 
   // Pedestals, then the wings standing on them.
-  for (const x of WINGS) {
+  for (const [x] of WINGS) {
     add('path', { d: `M${n(x + 0.5)} -9.5V${FOOT}h${W - 1.4}V-9.5z`, class: 'navy' });
     add('path', { d: `M${n(x + W - 1.9)} -11.6h1.5v1.8h-1.5z`, class: 'orange-dim' });
   }
-  for (const x of WINGS) g.append(drawWing(x, id));
+  for (const wing of WINGS) g.append(drawWing(wing, id));
 
   // Upper decks: aft house, sloping link, forward house, wheelhouse.
   add('path', { d: 'M8.2 -10.9H34.6V-6H9.6L10.6 -10.1L8 -10.3Z', class: 'house' });
@@ -92,9 +93,9 @@ export function drawShip(id) {
 
 /** Tiny version for the map: only what still reads at 34 pixels. */
 export function drawMiniShip() {
-  const X = [11, 21.6, 32.2, 42.8, 53.4];
-  const wings = X.map((x) => `M${x} -11V-48H${x + 2.4}Q${x + 5} -44 ${x + 5.2} -38V-11z`).join('');
-  const tips = X.map((x) => `M${x + 2.4} -48Q${x + 5} -44 ${x + 5.2} -38H${x + 3}Q${x + 2.6} -43 ${x + 1} -48z`).join('');
+  const X = [[11, -48], [21.6, -48], [32.2, -42.5], [42.8, -48], [53.4, -48]]; // aft edge and top
+  const wings = X.map(([x, y]) => `M${x} -11V${y}H${x + 2.4}Q${x + 5} ${y + 4} ${x + 5.2} ${y + 10}V-11z`).join('');
+  const tips = X.map(([x, y]) => `M${x + 2.4} ${y}Q${x + 5} ${y + 4} ${x + 5.2} ${y + 10}H${x + 3}Q${x + 2.6} ${y + 5} ${x + 1} ${y}z`).join('');
   const hull = 'M0 -7L3.5 1H65L70 -9.5L62 -8L60 -11.5H9L8 -7z';
   return svgEl('svg', { viewBox: '-2 -50 74 53', width: 34, height: 24.4 },
     svgEl('path', { d: wings + hull, class: 'halo' }),
