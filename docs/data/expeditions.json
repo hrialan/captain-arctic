@@ -1,0 +1,24 @@
+{
+  "source": "https://selar.cc/fr/pages/the-expeditions",
+  "checked": "2026-12-26",
+  "items": [
+    ["2027-03-02", "2027-03-08", "Ski dans les fjords", "Tromsø"],
+    ["2027-03-08", "2027-03-14", "Ski dans les fjords", "Tromsø"],
+    ["2027-03-26", "2027-04-03", "L’éveil du royaume blanc", "Longyearbyen"],
+    ["2027-04-03", "2027-04-11", "L’éveil du royaume blanc", "Longyearbyen"],
+    ["2027-05-07", "2027-05-16", "Intimate Arctic", "Longyearbyen"],
+    ["2027-06-03", "2027-06-12", "Le Svalbard sous le soleil de minuit", "Longyearbyen"],
+    ["2027-07-08", "2027-07-19", "Honoring Svalbard", "Longyearbyen"],
+    ["2027-09-09", "2027-09-18", "Groenland sauvage", "Constable Point"],
+    ["2027-09-27", "2027-10-09", "Groenland sauvage", "Constable Point"],
+    ["2027-10-17", "2027-10-23", "À la poursuite des aurores boréales", "Tromsø"],
+    ["2027-10-23", "2027-10-29", "Danser avec les orques", "Tromsø"],
+    ["2027-10-29", "2027-11-05", "En eaux sauvages", "Tromsø"],
+    ["2028-01-03", "2028-01-10", "Danser avec les orques", "Tromsø"],
+    ["2028-01-24", "2028-01-30", "À la poursuite des aurores boréales", "Tromsø"],
+    ["2028-01-30", "2028-02-05", "À la poursuite des aurores boréales", "Tromsø"],
+    ["2028-02-12", "2028-02-18", "Ski dans les fjords", "Tromsø"],
+    ["2028-06-03", "2028-06-11", "Le Svalbard sous le soleil de minuit", "Longyearbyen"],
+    ["2028-11-12", "2028-11-19", "Danser avec les orques", "Tromsø"]
+  ]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr" data-light="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Où est Captain Arctic ?</title>
+<meta name="description" content="La position, la route et la météo de Captain Arctic, voilier solaire d’expédition polaire.">
+<meta property="og:title" content="Où est Captain Arctic ?">
+<meta property="og:description" content="La position, la route et la météo du voilier solaire d’expédition polaire.">
+<meta property="og:image" content="https://hrialan.github.io/captain-arctic/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <section class="now" aria-live="polite">
+    <p class="ship-name">Captain Arctic</p>
+    <h1 id="headline">Recherche du navire…</h1>
+    <p id="seen" class="seen"></p>
+    <p id="silence" class="note" hidden></p>
+    <dl class="figures" id="figures"></dl>
+  </section>
+
+  <section class="needs-position">
+    <h2>La lumière à bord</h2>
+    <p id="light-text"></p>
+    <svg id="sun" viewBox="0 0 360 170" role="img" aria-label="Hauteur du soleil pendant 24 heures à la position du navire"></svg>
+  </section>
+
+  <section class="needs-position">
+    <h2>Le temps en mer</h2>
+    <p id="weather-where" class="small"></p>
+    <div id="weather"><p>Chargement de la météo…</p></div>
+    <p id="aurora" hidden></p>
+  </section>
+
+  <section>
+    <h2>Les prochaines expéditions</h2>
+    <ol id="expeditions" class="expeditions"></ol>
+    <p class="small">Dates publiées par <a href="https://selar.cc/fr/pages/the-expeditions">SELAR</a>, relevées le <span id="exp-date"></span>.</p>
+  </section>
+
+  <section>
+    <h2>Le navire</h2>
+    <p>Un voilier d’expédition polaire à cinq ailes rigides de 35 mètres, couvertes de près de 2 000 m² de panneaux solaires. Il embarque 36 passagers et 24 membres d’équipage. Sa coque est renforcée pour la glace.</p>
+    <dl class="facts">
+      <div><dt>Longueur</dt><dd>70 m</dd></div>
+      <div><dt>Largeur</dt><dd>14 m</dd></div>
+      <div><dt>Pavillon</dt><dd>France</dd></div>
+      <div><dt>Indicatif</dt><dd>FNZR</dd></div>
+      <div><dt>IMO</dt><dd>1108134</dd></div>
+      <div><dt>MMSI</dt><dd>228483900</dd></div>
+    </dl>
+    <p><a href="https://selar.cc/fr/pages/the-ship">Visiter le navire chez SELAR</a></p>
+  </section>
+
+  <footer class="small">
+    <p>Site indépendant, sans lien officiel avec SELAR. Ne pas utiliser pour la navigation.</p>
+    <p>Les positions sont les signaux AIS publics du navire, relevés environ toutes les 30 minutes. Au large, il peut rester invisible plusieurs jours.</p>
+    <p>Positions : <a href="https://openwaters.io/ais/">Open Waters AIS</a>, contributeurs <a href="https://www.aishub.net">AISHub</a>. Data delivered by <a href="https://www.barentswatch.no">BarentsWatch</a>. Météo : <a href="https://open-meteo.com/">Open-Meteo</a>. Activité géomagnétique : NOAA. Terres : Natural Earth. <a href="https://github.com/hrialan/captain-arctic">Code source</a></p>
+  </footer>
+</main>
+
+<div class="chart">
+  <div id="map" role="region" aria-label="Carte de la route du navire"></div>
+  <div class="replay" id="replay" hidden>
+    <button id="play" type="button">Rejouer</button>
+    <input id="time" type="range" min="0" step="0.01" aria-label="Moment du voyage">
+    <output id="when"></output>
+  </div>
+</div>
+</body>
+</html>
