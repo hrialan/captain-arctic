@@ -6,7 +6,7 @@ Une page pour suivre [Captain Arctic](https://selar.cc/fr/pages/the-ship), voili
 
 ## Fonctionnement
 
-1. Toutes les 30 minutes environ, GitHub Actions lance `collector/collect.mjs`.
+1. Deux fois par jour (vers 5 h 17 et 17 h 17 UTC), GitHub Actions lance `collector/collect.mjs`.
 2. Le script lit les positions AIS publiques d’Open Waters AIS et de BarentsWatch, écarte les points aberrants et complète `track.json` sur la branche `data`.
 3. La page (`docs/`, servie par GitHub Pages) lit ce fichier. Le navigateur du visiteur demande la météo à Open-Meteo.
 

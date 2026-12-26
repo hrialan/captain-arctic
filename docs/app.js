@@ -45,7 +45,7 @@ const el = (name, text, className) => {
 
 /* ---------- Position ---------- */
 
-function renderNow(last, voyage) {
+function renderNow(last, voyage, checked) {
   const age = now() - last.t;
   const still = isStill(last);
   const port = findPort(voyage?.destination);
@@ -58,7 +58,8 @@ function renderNow(last, voyage) {
   document.title = `${headline} · Captain Arctic`;
 
   $('seen').textContent = `Dernier signal ${ago(age)}, le ${date(last.t, DAY_TIME)}.`;
-  $('silence').hidden = age < SILENCE_S;
+  // Positions are collected twice a day: the ship is silent only if the last check found nothing recent.
+  $('silence').hidden = checked - last.t < SILENCE_S;
   $('silence').textContent = still
     ? 'Le navire n’émet plus ou n’est plus capté depuis.'
     : 'Il est sans doute hors de portée des antennes à terre. C’est normal au large : sa position reviendra près des côtes.';
@@ -377,7 +378,7 @@ async function refresh() {
   points = list;
   document.body.classList.remove('no-position');
 
-  renderNow(last, data.voyage);
+  renderNow(last, data.voyage, Date.parse(data.checked) / 1000);
   const light = renderLight(last);
   if (!map) {
     try {
