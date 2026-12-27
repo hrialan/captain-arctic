@@ -42,7 +42,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="vendor/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=51f79f10">
+<link rel="stylesheet" href="style.css?v=334c8373">
 <script type="importmap">
   { "imports": {
     "./js/charts.js": "./js/charts.js?v=c9cd9216",
@@ -53,6 +53,7 @@
     "./js/intro.js": "./js/intro.js?v=3e7f7149",
     "./js/scene.js": "./js/scene.js?v=5a84779a",
     "./js/ship.js": "./js/ship.js?v=7f4ac867",
+    "./js/status.js": "./js/status.js?v=ef82ab64",
     "./js/voyage.js": "./js/voyage.js?v=7bcccd29",
     "./js/weather-effects.js": "./js/weather-effects.js?v=d2604dea",
     "./js/wind.js": "./js/wind.js?v=54644673"
@@ -60,7 +61,7 @@
 </script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="modulepreload" href="vendor/maplibre-gl.mjs">
-<script type="module" src="js/app.js?v=2b632509"></script>
+<script type="module" src="js/app.js?v=c084771f"></script>
 </head>
 <body>
 <noscript><p class="demo">Ce site a besoin de JavaScript. This site needs JavaScript.</p></noscript>
@@ -159,6 +160,7 @@
   </section>
 
   <footer class="small">
+    <div id="status" class="status" hidden></div>
     <p><span lang="fr">Les positions sont les signaux AIS publics du navire, relevés plusieurs fois par jour. Au large, il peut rester invisible plusieurs jours. Les dessins du navire sont des illustrations.</span><span lang="en">Positions are the ship’s public AIS signals, collected several times a day. Offshore, it can stay invisible for several days. Drawings of the ship are illustrations.</span></p>
     <p><span lang="fr">Positions :</span><span lang="en">Positions:</span> <a href="https://openwaters.io/ais/">Open Waters AIS</a>, <span lang="fr">contributeurs</span><span lang="en">contributors to</span> <a href="https://www.aishub.net">AISHub</a>. Data delivered by <a href="https://www.barentswatch.no">BarentsWatch</a>. <span lang="fr">Météo :</span><span lang="en">Weather:</span> <a href="https://open-meteo.com/">Open-Meteo</a>. <span lang="fr">Activité géomagnétique : NOAA. Terres, glaciers et profondeurs : Natural Earth.</span><span lang="en">Geomagnetic activity: NOAA. Land, glaciers and depths: Natural Earth.</span></p>
   </footer>

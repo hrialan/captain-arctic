@@ -296,6 +296,15 @@ th:first-child, td:first-child { text-align: left; }
 .facts div { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding: 7px 0; }
 .about a { white-space: nowrap; }
 footer p + p { margin-top: 8px; }
+.status { margin-bottom: 24px; padding-top: 18px; border-top: 1px solid var(--line); font-size: .8125rem; }
+.status p { margin: 0 0 8px; font-size: .875rem; font-weight: 600; color: var(--ink); }
+.status dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 18px; margin: 0; }
+.status dt { font-size: inherit; }
+.status dd { margin: 0; font-size: inherit; font-weight: 400; font-variant-numeric: tabular-nums; }
+.lamp::before { content: ''; display: inline-block; width: .55em; height: .55em; margin-right: .55em; border-radius: 50%; background: var(--soft); vertical-align: .08em; }
+.lamp.ok::before { background: #2fae74; }
+.lamp.warn::before { background: #e79a1e; }
+.lamp.bad::before { background: #e5484d; }
 
 button { font: inherit; font-weight: 600; border: 0; border-radius: 5px; cursor: pointer; }
 .quiet:hover { border-color: var(--accent); color: var(--accent); }

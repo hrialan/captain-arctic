@@ -11,6 +11,7 @@ import {
 import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
 import { endIntro, globeZoom, introFound, introWanted, playIntro } from './intro.js';
+import { collectionStatus } from './status.js';
 import { DEMOS } from './weather-effects.js';
 import { WindLayer } from './wind.js';
 
@@ -204,10 +205,14 @@ function loadWeather() {
   const p = here();
   const promise = getJson(WEATHER_URL)
     .then((w) => {
+      state.weatherAt = w.at;
       if (now() - w.at > 12 * 3600 || distanceNm(w, p) > 150) throw new Error('weather copy out of date');
       return w;
     })
-    .catch(() => fetchForecast(p, getJson));
+    .catch(() => {
+      state.weatherAt ??= null;
+      return fetchForecast(p, getJson);
+    });
   weatherRequest = { key, promise };
   promise.catch(() => { weatherRequest = null; }); // ask again next time
   return promise;
@@ -769,6 +774,34 @@ async function renderExpeditions() {
   $('exp-date').textContent = day(data.checked, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/* ---------- Status of the collection ---------- */
+
+const SOURCE_NAMES = { openwaters: 'Open Waters', barentswatch: 'BarentsWatch' };
+
+function renderStatus() {
+  const { level, reason, sources, weather } = collectionStatus(state, now());
+  const titles = {
+    fine: tr('tout fonctionne', 'all systems working'), late: tr('en retard', 'running late'), stopped: tr('à l’arrêt', 'stopped'),
+    source: tr('une source ne répond pas', 'one source is not responding'), sources: tr('aucune source ne répond', 'no source is responding'),
+    weather: tr('météo en retard', 'weather running late'), unreachable: tr('données injoignables', 'data unreachable'),
+  };
+  const words = { ok: tr('répond', 'responding'), bad: tr('ne répond pas', 'not responding'), off: tr('non utilisé', 'not used') };
+  const rows = [];
+  const add = (label, value, dot) => rows.push(el('dt', label), el('dd', value, dot && `lamp ${dot}`));
+  const when = (t) => `${date(t, DAY_TIME)}, ${ago(now() - t)}`;
+  if (state.checked) {
+    add(tr('Dernière collecte', 'Last collection'), when(state.checked));
+    for (const [name, health] of sources) add(SOURCE_NAMES[name] ?? name, words[health], health);
+    if (state.weatherAt !== undefined) add(tr('Météo', 'Weather'), state.weatherAt ? when(state.weatherAt) : words.bad, weather);
+    add(tr('Dernier signal du navire', 'Last signal from the ship'), when(state.last.t));
+    add(tr('Positions enregistrées', 'Recorded positions'), nf(state.points.length));
+  }
+  const table = el('dl');
+  table.append(...rows);
+  $('status').replaceChildren(el('p', `${tr('Collecte des données :', 'Data collection:')} ${titles[reason]}`, `lamp ${level}`), table);
+  $('status').hidden = false;
+}
+
 /* ---------- Start ---------- */
 
 async function refresh() {
@@ -779,12 +812,13 @@ async function refresh() {
   if (!points.length || last.t > points.at(-1).t) points.push(last);
   const slider = $('time');
   const atEnd = !state.points.length || +slider.value >= state.points.length - 1;
-  Object.assign(state, { last, points, voyage: data.voyage, checked: Date.parse(data.checked) / 1000, guess: estimate(last, data.voyage?.destination, now()) });
+  Object.assign(state, { last, points, voyage: data.voyage, sources: data.sources, checked: Date.parse(data.checked) / 1000, guess: estimate(last, data.voyage?.destination, now()) });
   document.body.classList.remove('no-position');
   slider.max = points.length - 1;
   if (atEnd && !frame) slider.value = points.length - 1;
 
   renderNow(state.checked);
+  renderStatus();
   introFound($('headline').textContent);
   renderJourney();
   renderLight();
@@ -805,11 +839,13 @@ async function refresh() {
   }
 
   await renderWeather();
+  renderStatus();
 }
 
 const update = () => refresh().catch((e) => {
   console.error(e);
   if (!map) endIntro();
+  renderStatus();
   if (state.points.length) return; // keep showing the last good data
   $('headline').textContent = tr('Position indisponible', 'Position unavailable');
   $('seen').textContent = tr('Les données ne répondent pas. Merci de réessayer dans quelques minutes.', 'The data is not responding. Please try again in a few minutes.');
