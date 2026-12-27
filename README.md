@@ -27,7 +27,7 @@ There is no server, no build step and no runtime dependency to install.
 flowchart LR
   AIS[AIS positions<br>Open Waters, BarentsWatch] --> Action
   Meteo[Weather<br>Open-Meteo, NOAA] --> Action
-  Action[GitHub Actions<br>every 3 hours] -->|track.json, weather.json| Data[(data branch)]
+  Action[GitHub Actions<br>every hour at best] -->|track.json, weather.json| Data[(data branch)]
   Data --> Page[Static page<br>GitHub Pages]
 ```
 

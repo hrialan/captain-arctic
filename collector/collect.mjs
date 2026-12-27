@@ -3,27 +3,23 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { latestFix, mergeTrack, pack, parseBarentsWatch, parseOpenWaters, unpack } from './lib.mjs';
+import { requestJson } from './request.mjs';
 
 const SHIP = { name: 'Captain Arctic', imo: 1108134, mmsi: 228483900 };
 const TRACK_START = Date.UTC(2026, 8, 1); // the ship was floated out in September 2026
 const DAY = 86400e3;
+// Open Waters asks every program for its name, version and a contact address.
+const IDENTITY = { headers: { 'User-Agent': 'captain-arctic/1.0 (+https://github.com/hrialan/captain-arctic)' } };
 
 const dir = process.argv[2] ?? 'data';
 const file = join(dir, 'track.json');
 const now = Date.now();
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
-async function request(url, options = {}) {
-  const res = await fetch(url, {
-    ...options,
-    headers: { 'User-Agent': 'ais-track-collector', Accept: 'application/json', ...options.headers },
-    signal: AbortSignal.timeout(45000),
-  });
-  if (res.status === 404) return null;
-  // Never print the body: an authentication error may echo what was sent.
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
-  return res.json();
-}
+const request = (url, options = {}) => requestJson(url, {
+  ...options,
+  headers: { 'User-Agent': 'ais-track-collector', Accept: 'application/json', ...options.headers },
+});
 
 async function readStored() {
   try {
@@ -59,13 +55,13 @@ async function barentsWatch(points) {
 
 async function openWaters(points) {
   const base = `https://ais.openwaters.io/v1/vessels/${SHIP.mmsi}`;
-  const vessel = await request(base);
+  const vessel = await request(base, IDENTITY);
   if (!vessel) return { state: 'ship never heard', fixes: [] };
   const v = vessel.properties ?? {};
   // The MMSI comes from a public ship list: refuse to follow another ship.
   if (v.imo && v.imo !== SHIP.imo) throw new Error(`MMSI ${SHIP.mmsi} belongs to IMO ${v.imo}`);
   const from = iso(windowStart(points, 'ow', TRACK_START));
-  const track = await request(`${base}/track?${new URLSearchParams({ from, to: iso(now), limit: '1000' })}`);
+  const track = await request(`${base}/track?${new URLSearchParams({ from, to: iso(now), limit: '1000' })}`, IDENTITY);
   const fixes = parseOpenWaters(track);
   if (vessel.geometry) {
     fixes.push(...parseOpenWaters({

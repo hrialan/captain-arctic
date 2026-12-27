@@ -5,21 +5,15 @@ import { join } from 'node:path';
 import { fetchForecast, fetchWindGrid } from '../docs/js/forecast.js';
 import { estimate } from '../docs/js/voyage.js';
 import { unpack } from './lib.mjs';
+import { requestJson } from './request.mjs';
 
 const dir = process.argv[2] ?? 'data';
 
-// The free API counts calls per address, and the runner shares its address: insist a little.
+// The free API counts calls per address, and the runner shares its address: requestJson insists a little.
 async function getJson(url) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
-      return await res.json();
-    } catch (e) {
-      if (attempt === 3) throw e;
-      await new Promise((r) => setTimeout(r, attempt * 5000));
-    }
-  }
+  const data = await requestJson(url, {}, { timeout: 20000 });
+  if (!data) throw new Error(`HTTP 404 from ${new URL(url).host}`);
+  return data;
 }
 
 try {

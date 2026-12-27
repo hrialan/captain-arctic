@@ -71,7 +71,7 @@ function renderNow(checked) {
   document.title = `${headline} · Captain Arctic`;
 
   $('seen').textContent = tr(`Dernier signal ${ago(age)}, le ${date(last.t, DAY_TIME)}.`, `Last signal ${ago(age)}, on ${date(last.t, DAY_TIME)}.`);
-  // Positions are collected every 3 hours: the ship is silent only if the last check found nothing recent.
+  // Positions are collected a few times a day: the ship is silent only if the last check found nothing recent.
   $('silence').hidden = checked - last.t < SILENCE_S;
   $('silence').textContent = still
     ? tr('Le navire n’émet plus ou n’est plus capté depuis.', 'The ship has stopped transmitting, or has not been heard since.')

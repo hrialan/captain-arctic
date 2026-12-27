@@ -1,6 +1,6 @@
 # Captain Arctic tracker
 
-Static site in `docs/` (GitHub Pages, no build step) and a collector run every 3 hours by GitHub Actions. Read `README.md` for the architecture.
+Static site in `docs/` (GitHub Pages, no build step) and a collector scheduled every hour on GitHub Actions, which skips many runs. Read `README.md` for the architecture.
 
 - Every visible text exists in French and English: `tr('français', 'English')` in scripts, paired `<span lang>` in `docs/index.html`. French avoids "tu".
 - Guesses are labelled as guesses on the page (estimated position, route beyond the next port). Never present one as a fact.
