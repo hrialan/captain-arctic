@@ -8,7 +8,7 @@ import {
   ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade,
   pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom, sunEvents,
 } from './geo.js';
-import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta } from './voyage.js';
+import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta, partOf } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
 import { endIntro, globeZoom, introFound, introWanted, playIntro } from './intro.js';
 import { collectionStatus } from './status.js';
@@ -40,7 +40,7 @@ const PLACES = [
 ];
 
 const state = { points: [], last: null, voyage: null, guess: null, weather: null, kp: null, depth: null };
-let map, vessel, logo, ghost, ghostLabel, wind, light = 'day';
+let map, vessel, logo, ghost, ghostLabel, heardLabel, wind, light = 'day';
 
 async function getJson(url, options) {
   const res = await fetch(url, { ...options, signal: AbortSignal.timeout(20000) });
@@ -77,7 +77,7 @@ function renderNow(checked) {
   $('silence').textContent = still
     ? tr('Le navire n’émet plus ou n’est plus capté depuis.', 'The ship has stopped transmitting, or has not been heard since.')
     : tr('Il est sans doute hors de portée des antennes à terre, ce qui est normal au large.', 'It is probably out of range of shore antennas, which is normal offshore.') +
-      (guess ? tr(' La carte montre en pointillé où il devrait être s’il a gardé sa vitesse.', ' The dotted line on the map shows where it should be if it kept its speed.') : '');
+      (guess ? tr(' Sur la carte, il est placé là où il devrait être s’il a gardé sa vitesse.', ' On the map, it is placed where it should be if it kept its speed.') : '');
 
   const start = voyageStart(points);
   const stale = age >= SILENCE_S;
@@ -502,6 +502,7 @@ function createMap() {
   }
   ghost = marker(dot('vessel ghost'), { rotationAlignment: 'map' }).setLngLat(lngLat(last));
   ghostLabel = marker(label(() => tr('Position estimée', 'Estimated position'), 'ghost-label'), { anchor: 'top', offset: [0, 11] }).setLngLat(lngLat(last));
+  heardLabel = marker(label(() => tr('Dernier signal', 'Last signal'), 'ghost-label heard'), { anchor: 'top', offset: [0, 11] }).setLngLat(lngLat(last));
   vessel = marker(dot('vessel'), { rotationAlignment: 'map' }).setLngLat(lngLat(last)).addTo(map);
   logo = marker(miniShip(), { anchor: 'bottom', offset: [0, -10] }).setLngLat(lngLat(last)).addTo(map);
 
@@ -607,24 +608,39 @@ async function startWind() {
 
 let frame = null;
 
+/** Last step of the slider: the last signal, then one more for the way to the estimated position. */
+const lastStep = () => state.points.length - 1 + (state.guess ? 1 : 0);
+
 function showAt(index) {
-  const { points, guess } = state;
-  const end = index >= points.length - 1;
-  const i = Math.max(0, Math.min(Math.floor(index), points.length - 1));
-  const a = points[i], b = points[Math.min(i + 1, points.length - 1)], f = end ? 0 : index - i;
-  const p = { t: a.t + (b.t - a.t) * f, lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
+  const { points, guess } = state, final = points.length - 1;
+  const i = Math.max(0, Math.min(Math.floor(index), final));
+  const a = points[i], b = points[Math.min(i + 1, final)], f = index >= final ? 0 : index - i;
+  let p = { t: a.t + (b.t - a.t) * f, lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f }, cog = a.cog;
   const tip = f > 0 ? [{ ...p, t: b.t - a.t > SILENCE_S ? a.t + SILENCE_S + 1 : p.t }] : [];
   map.getSource('route')?.setData(routeGeoJson([...points.slice(0, i + 1), ...tip]));
-  map.getSource('guess')?.setData(collection(end && guess ? [line(guess.path.map(lngLat))] : []));
-  vessel.setLngLat(lngLat(p)).setRotation(a.cog ?? 0);
-  logo.setLngLat(lngLat(p));
-  face(a.cog);
+  vessel.setLngLat(lngLat(p)).setRotation(cog ?? 0);
+
+  // Past the last signal, the ship follows the dotted line; a dot stays where it was last heard.
+  const beyond = guess ? Math.max(0, Math.min(1, index - final)) : 0;
+  const guessed = beyond > 0 ? partOf(guess.path, beyond) : null;
+  map.getSource('guess')?.setData(collection(guessed ? [line(guessed.path.map(lngLat))] : []));
+  if (guessed) {
+    p = { t: p.t + (now() - p.t) * beyond, ...guessed.path.at(-1) };
+    cog = guessed.cog;
+  }
+  const there = beyond === 1;
+  $('map').classList.toggle('guessed', beyond > 0);
   for (const m of [ghost, ghostLabel]) {
-    if (end && guess) m.setLngLat(lngLat(guess)).addTo(map);
+    if (guessed) m.setLngLat(lngLat(p)).addTo(map);
     else m.remove();
   }
-  if (guess) ghost.setRotation(guess.cog);
-  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', a.sog === null ? '' : a.sog < 0.5 ? tr('à l’arrêt', 'stopped') : knots(a.sog, 1)));
+  if (there) heardLabel.setLngLat(lngLat(a)).addTo(map);
+  else heardLabel.remove();
+  ghost.setRotation(cog ?? 0);
+  logo.setLngLat(lngLat(p));
+  face(cog);
+  const speed = a.sog === null ? '' : a.sog < 0.5 ? tr('à l’arrêt', 'stopped') : knots(a.sog, 1);
+  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', guessed ? tr('estimation', 'estimate') : speed));
   return p;
 }
 
@@ -649,17 +665,18 @@ function setupControls() {
   slider.addEventListener('input', () => { stop(); showAt(+slider.value); });
   $('play').addEventListener('click', () => {
     if (frame) return stop();
-    const end = () => state.points.length - 1;
-    if (+slider.value >= end()) slider.value = voyageStart(state.points) || 0;
+    if (+slider.value >= lastStep()) slider.value = voyageStart(state.points) || 0;
     $('play').textContent = 'Pause';
-    const speed = Math.max(4, (end() - +slider.value) / 14); // points per second
+    const speed = Math.max(4, (state.points.length - +slider.value) / 14); // points per second
     let at = +slider.value, before = performance.now();
     const step = (t) => {
-      at = Math.min(end(), at + (Math.max(0, t - before) / 1000) * speed);
+      const heard = state.points.length - 1, seconds = Math.max(0, t - before) / 1000;
+      // The way to the estimated position is a single step: take time to show it.
+      at = Math.min(lastStep(), at >= heard ? at + seconds / 1.8 : Math.min(heard, at + seconds * speed));
       before = t;
       slider.value = at;
       showAt(at);
-      if (at >= end()) stop();
+      if (at >= lastStep()) stop();
       else frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
@@ -811,11 +828,11 @@ async function refresh() {
   const last = unpack(data.last), points = data.points.map(unpack);
   if (!points.length || last.t > points.at(-1).t) points.push(last);
   const slider = $('time');
-  const atEnd = !state.points.length || +slider.value >= state.points.length - 1;
+  const atEnd = !state.points.length || +slider.value >= +slider.max;
   Object.assign(state, { last, points, voyage: data.voyage, sources: data.sources, checked: Date.parse(data.checked) / 1000, guess: estimate(last, data.voyage?.destination, now()) });
   document.body.classList.remove('no-position');
-  slider.max = points.length - 1;
-  if (atEnd && !frame) slider.value = points.length - 1;
+  slider.max = lastStep();
+  if (atEnd && !frame) slider.value = lastStep();
 
   renderNow(state.checked);
   renderStatus();

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { distanceNm } from '../docs/js/geo.js';
 import { setLang } from '../docs/js/i18n.js';
-import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta } from '../docs/js/voyage.js';
+import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta, partOf } from '../docs/js/voyage.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../docs/data/${f}`, import.meta.url)));
 const T = Date.parse('2026-12-25T02:20:00Z') / 1000;
@@ -63,4 +63,14 @@ test('depth bands and Beaufort', () => {
   assert.ok(depthBand({ lat: -24, lon: 50 }, contours)[0] >= 3000);
   assert.ok(depthBand({ lat: 54, lon: 3 }, contours)[0] <= 200); // North Sea
   assert.deepEqual([0, 1, 3, 4, 8, 16, 17, 40, 64].map((k) => beaufort(k).force), [0, 1, 1, 2, 3, 4, 5, 8, 12]);
+});
+
+test('part of a path', () => {
+  const path = [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }, { lat: 1, lon: 1 }];
+  const half = partOf(path, 0.75);
+  assert.equal(half.path.length, 3);
+  assert.ok(Math.abs(half.path.at(-1).lat - 0.5) < 0.01);
+  assert.equal(Math.round(half.cog), 0);
+  assert.equal(Math.round(partOf(path, 0.25).cog), 90);
+  assert.deepEqual(partOf(path, 1).path.at(-1), path[2]);
 });

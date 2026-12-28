@@ -72,6 +72,22 @@ export function estimate(last, destination, t) {
   return { ...p, cog: Math.round(cog + 360) % 360, sailed: at - along, arrived, port, path: [last, ...chainBetween(along, at).slice(1)] };
 }
 
+/** First part of a path, up to the fraction f of its length: { path, cog }. */
+export function partOf(path, f) {
+  let left = f * path.slice(1).reduce((sum, p, i) => sum + distanceNm(path[i], p), 0);
+  const done = [path[0]];
+  let cog = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i], nm = distanceNm(a, b), k = nm ? Math.min(1, left / nm) : 1;
+    const p = { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + (b.lon - a.lon) * k };
+    if (nm) cog = ((Math.atan2((b.lon - a.lon) * Math.cos((p.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI + 360) % 360;
+    done.push(p);
+    left -= nm;
+    if (left <= 0) break;
+  }
+  return { path: done, cog };
+}
+
 /** AIS arrival time, "MM-DD HH:MM" in UTC without a year: the first one after the last signal. */
 export function parseEta(text, after) {
   const m = /^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(text ?? '');

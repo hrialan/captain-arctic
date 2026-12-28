@@ -349,6 +349,8 @@ html:not([data-light='day']) #map .maplibregl-ctrl-icon { filter: invert(1); }
 .mini-hull { fill: #18213f; }
 .mini-tip { fill: #2f5fe0; }
 .mini-boat { fill: #f4592b; }
+.guessed .vessel:not(.ghost) .pointer { display: none; }
+.ghost-label.heard { font-weight: 500; opacity: .8; }
 .ghost-label { color: var(--map-ink); font: 600 .8125rem/1.25 'Familjen Grotesk', sans-serif; pointer-events: none; white-space: nowrap; }
 
 .views { position: absolute; top: 20px; left: 20px; display: flex; gap: 2px; padding: 4px; background: var(--paper); border-radius: 8px; }
