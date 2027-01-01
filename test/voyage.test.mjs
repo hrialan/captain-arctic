@@ -85,3 +85,12 @@ test('the ship has left the port it still announces', () => {
   assert.equal(leftPort(call, durban, '12-30 08:00'), false, 'round trip: bound for it again');
   assert.equal(leftPort(call, null, null), false);
 });
+
+test('logbook: a short call is an arrival, then a departure; a line crossed in silence is dated in between', () => {
+  const p = (h, lat, lon, sog) => ({ t: T + h * 3600, lat, lon, sog, cog: 0 });
+  const log = logbook([p(0, -20.148, 57.488, 0), p(10, -21, 55, 9), p(110, -29.7, 31.3, 7), p(112, -29.87, 31.05, 0), p(120, -30.2, 31.1, 7)]);
+  assert.deepEqual(log.map((e) => e.title), ['Quitte Durban', 'Arrive à Durban', 'Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis']);
+  const line = log[2];
+  assert.ok(line.t > T + 30 * 3600 && line.t < T + 50 * 3600);
+  assert.match(line.detail, /date estimée/);
+});

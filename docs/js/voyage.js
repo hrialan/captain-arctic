@@ -138,7 +138,11 @@ function passages(points, first) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i];
     for (const [lat, fr, en] of LINES) {
-      if ((a.lat - lat) * (b.lat - lat) < 0) events.push({ index: first + i, t: b.t, title: tr(`Franchit ${fr}`, `Crosses ${en}`), detail: b.lat > a.lat ? tr('Cap au nord', 'Heading north') : tr('Cap au sud', 'Heading south') });
+      if ((a.lat - lat) * (b.lat - lat) >= 0) continue;
+      // The line was crossed between two signals, sometimes days apart.
+      const f = (lat - a.lat) / (b.lat - a.lat), guessed = b.t - a.t > 12 * 3600;
+      const heading = b.lat > a.lat ? tr('Cap au nord', 'Heading north') : tr('Cap au sud', 'Heading south');
+      events.push({ index: first + i - 1 + f, t: a.t + (b.t - a.t) * f, title: tr(`Franchit ${fr}`, `Crosses ${en}`), detail: heading + (guessed ? tr(', date estimée', ', estimated date') : '') });
     }
   }
   for (const [fr, en, lat, lon, radius] of LANDMARKS) {
@@ -181,7 +185,8 @@ export function logbook(points) {
     events.push({ index: rest, t: points[rest].t, title: departure(from), detail: null });
     events.push(...passages(points.slice(rest), rest));
   }
-  return events.sort((a, b) => b.t - a.t || b.index - a.index);
+  // An arrival and the next departure may come from the same signal: the departure is the newer one.
+  return events.reverse().sort((a, b) => b.t - a.t || b.index - a.index);
 }
 
 /* ---------- Depth and wind ---------- */
