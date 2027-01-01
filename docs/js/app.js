@@ -512,12 +512,13 @@ function createMap() {
     map.off('zoomend', detail);
     map.getSource('land').setData('data/land-10m.json');
   };
-  map.on('zoomend', detail);
   map.on('moveend', hideCutLabels);
   // On the whole globe, only the ports have room for their names.
   const far = () => $('map').classList.toggle('far', map.getZoom() < 2.4);
   map.on('zoom', far);
   map.once('load', async () => {
+    map.on('zoomend', detail);
+    detail(); // a short trip starts zoomed in
     paint();
     updateMap();
     const depth = getJson('data/depth.json').then((d) => {
