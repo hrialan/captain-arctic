@@ -8,7 +8,7 @@ import {
   ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade,
   pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom, sunEvents,
 } from './geo.js';
-import { beaufort, chainBetween, depthBand, estimate, journey, logbook, parseEta, partOf } from './voyage.js';
+import { beaufort, chainBetween, depthBand, estimate, journey, leftPort, logbook, parseEta, partOf } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
 import { endIntro, globeZoom, introFound, introWanted, playIntro } from './intro.js';
 import { collectionStatus } from './status.js';
@@ -62,12 +62,14 @@ function renderNow(checked) {
   const age = now() - last.t;
   const still = isStill(last);
   const port = findPort(voyage?.destination);
-  const arrived = port && distanceNm(last, port) < 15;
+  const left = leftPort(points, port, voyage?.eta);
+  const arrived = port && !left && distanceNm(last, port) < 15;
   const goal = port && placeName(port.name);
   let headline = tr('En mer', 'At sea');
   if (still) headline = voyage?.navStatus === 1 ? tr('Au mouillage', 'At anchor') : tr('À l’arrêt', 'Stopped');
   if (still && arrived) headline = tr(`Arrivé à ${goal}`.replace('à Le ', 'au '), `Arrived in ${goal}`);
-  if (!still && port && !arrived) headline = tr(`En route vers ${goal}`, `Bound for ${goal}`);
+  if (!still && port && !arrived && !left) headline = tr(`En route vers ${goal}`, `Bound for ${goal}`);
+  if (!still && left) headline = tr(`Parti de ${goal}`.replace('de Le ', 'du '), `Departed ${goal}`);
   $('headline').textContent = headline;
   document.title = `${headline} · Captain Arctic`;
 
@@ -89,7 +91,7 @@ function renderNow(checked) {
     const nm = sailedNm([...points.slice(start), last]);
     add(`${tr('Depuis le', 'Since')} ${date(points[start].t, { day: 'numeric', month: 'short' })}`, miles(nm), `${nf(nm * 1.852)} km${stale ? tr(', avant le silence', ', before going silent') : ''}`);
   }
-  if (port && !arrived) {
+  if (port && !arrived && !left) {
     const nm = distanceNm(here(), port);
     add(tr(`${goal} à vol d’oiseau`, `Distance to ${goal}`), `${guess ? '≈ ' : ''}${miles(nm)}`, `${nf(nm * 1.852)} km`);
     const eta = parseEta(voyage.eta, last.t);
@@ -136,7 +138,7 @@ function renderJourney() {
   };
   const parts = [el('div', null, 'rail'), bar('done', '0', pct(j.along))];
   if (guess) parts.push(bar('guess', pct(j.along), pct(guess.sailed)));
-  const next = findPort(state.voyage?.destination)?.name;
+  const port = findPort(state.voyage?.destination), next = leftPort(state.points, port, state.voyage?.eta) ? null : port?.name;
   j.stops.forEach((s, i) => {
     if (s.name === 'Las Palmas' || (small.matches && s.name === 'Le Cap')) return; // labels would collide
     const e = el('div', null, `stop${s.at <= at ? ' passed' : ''}${i === 0 ? ' first' : ''}${s.name === 'Durban' ? ' above' : ''}${i === j.stops.length - 1 ? ' last' : ''}${s.name === next ? ' next' : ''}`);
@@ -559,6 +561,12 @@ async function arrive() {
 function hideCutLabels() {
   const box = $('map').getBoundingClientRect(), names = [...$('map').querySelectorAll('.place, .region, .ghost-label')];
   const cut = names.map((e) => { const r = e.getBoundingClientRect(); return r.left < box.left + 4 || r.right > box.right - 4; });
+  // Soon after a signal, the ship is drawn over the place where it was heard.
+  const heard = names.findIndex((e) => e.classList.contains('heard'));
+  if (heard >= 0) {
+    const r = names[heard].getBoundingClientRect();
+    cut[heard] ||= [logo.getElement(), ghostLabel.getElement()].some((e) => { const o = e.getBoundingClientRect(); return o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top; });
+  }
   names.forEach((e, i) => e.classList.toggle('cut', cut[i]));
 }
 
@@ -570,6 +578,7 @@ function updateMap() {
   map.getSource('night').setData(nightShade(now()));
   map.getSource('ahead').setData(collection(j ? [line(chainBetween(j.along + (guess?.sailed ?? 0), j.total).map(lngLat))] : []));
   showAt(+$('time').value);
+  map.once('idle', hideCutLabels);
 }
 
 function view(name, animate = true) {
@@ -830,7 +839,7 @@ async function refresh() {
   if (!points.length || last.t > points.at(-1).t) points.push(last);
   const slider = $('time');
   const atEnd = !state.points.length || +slider.value >= +slider.max;
-  Object.assign(state, { last, points, voyage: data.voyage, sources: data.sources, checked: Date.parse(data.checked) / 1000, guess: estimate(last, data.voyage?.destination, now()) });
+  Object.assign(state, { last, points, voyage: data.voyage, sources: data.sources, checked: Date.parse(data.checked) / 1000, guess: leftPort(points, findPort(data.voyage?.destination), data.voyage?.eta) ? null : estimate(last, data.voyage?.destination, now()) });
   document.body.classList.remove('no-position');
   slider.max = lastStep();
   if (atEnd && !frame) slider.value = lastStep();

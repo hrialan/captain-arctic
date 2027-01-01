@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { distanceNm } from '../docs/js/geo.js';
 import { setLang } from '../docs/js/i18n.js';
-import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, logbook, parseEta, partOf } from '../docs/js/voyage.js';
+import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, leftPort, logbook, parseEta, partOf } from '../docs/js/voyage.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../docs/data/${f}`, import.meta.url)));
 const T = Date.parse('2026-12-25T02:20:00Z') / 1000;
@@ -73,4 +73,15 @@ test('part of a path', () => {
   assert.equal(Math.round(half.cog), 0);
   assert.equal(Math.round(partOf(path, 0.25).cog), 90);
   assert.deepEqual(partOf(path, 1).path.at(-1), path[2]);
+});
+
+test('the ship has left the port it still announces', () => {
+  const durban = { lat: -29.87, lon: 31.05 };
+  const at = (hours, lat, lon) => ({ t: T + hours * 3600, lat, lon, sog: 7, cog: 200 });
+  const call = [at(0, -29.78, 31.36), at(5, -29.874, 31.048), at(15, -30.145, 31.128)];
+  assert.equal(leftPort(call, durban, '12-25 04:30'), true);
+  assert.equal(leftPort(call.slice(0, 2), durban, '12-25 04:30'), false, 'still in port');
+  assert.equal(leftPort(call.slice(0, 1), durban, '12-25 04:30'), false, 'not there yet');
+  assert.equal(leftPort(call, durban, '12-30 08:00'), false, 'round trip: bound for it again');
+  assert.equal(leftPort(call, null, null), false);
 });

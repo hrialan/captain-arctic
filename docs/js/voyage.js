@@ -72,6 +72,16 @@ export function estimate(last, destination, t) {
   return { ...p, cog: Math.round(cog + 360) % 360, sailed: at - along, arrived, port, path: [last, ...chainBetween(along, at).slice(1)] };
 }
 
+/**
+ * True once the ship has called at the port it announces and sailed away: crews often change the destination late.
+ * An arrival time still to come means that it is on its way back there, as on a round trip.
+ */
+export function leftPort(points, port, eta) {
+  const last = points.at(-1);
+  if (!port || distanceNm(last, port) < 5 || parseEta(eta, last.t)) return false;
+  return points.some((p) => last.t - p.t < 20 * 86400 && distanceNm(p, port) < 3);
+}
+
 /** First part of a path, up to the fraction f of its length: { path, cog }. */
 export function partOf(path, f) {
   let left = f * path.slice(1).reduce((sum, p, i) => sum + distanceNm(path[i], p), 0);
