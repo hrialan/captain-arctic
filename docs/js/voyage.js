@@ -1,5 +1,5 @@
 // What can be deduced from the track: estimated position, journey north, logbook. Pure functions.
-import { distanceNm, findPort, isStill, sailedNm } from './geo.js';
+import { distanceNm, findPort, isStill } from './geo.js';
 import { locale, placeName, tr } from './i18n.js';
 
 // Likely sea route to the Arctic round the Cape of Good Hope. Only named stops can match a destination.
@@ -38,6 +38,27 @@ export function locate(p) {
   }
   return best;
 }
+
+export const SILENCE_S = 3 * 3600; // beyond this gap, the route between two signals is a guess
+const ways = new WeakMap();
+
+/** Way from a signal to the next: a straight line, or the likely sea route after a long silence, so as not to cross land. */
+export function wayBetween(a, b) {
+  if (b.t - a.t <= SILENCE_S || distanceNm(a, b) < 30) return [a, b];
+  const known = ways.get(b);
+  if (known?.[0] === a) return known;
+  const from = locate(a), to = locate(b), low = Math.min(from.along, to.along) + 15, high = Math.max(from.along, to.along) - 15;
+  const nodes = from.off > 200 || to.off > 200 ? [] : CHAIN.filter((_, i) => cumulative[i] > low && cumulative[i] < high);
+  if (to.along < from.along) nodes.reverse();
+  const way = [a, ...nodes, b];
+  ways.set(b, way);
+  return way;
+}
+
+const lengthNm = (path) => path.slice(1).reduce((sum, p, i) => sum + distanceNm(path[i], p), 0);
+
+/** Distance sailed through a list of signals. */
+export const sailedNm = (points) => points.slice(1).reduce((sum, p, i) => sum + lengthNm(wayBetween(points[i], p)), 0);
 
 /** The journey to Tromsø, or null once the ship is north or away from the expected route. */
 export function journey(p) {
@@ -84,7 +105,7 @@ export function leftPort(points, port, eta) {
 
 /** First part of a path, up to the fraction f of its length: { path, cog }. */
 export function partOf(path, f) {
-  let left = f * path.slice(1).reduce((sum, p, i) => sum + distanceNm(path[i], p), 0);
+  let left = f * lengthNm(path);
   const done = [path[0]];
   let cog = 0;
   for (let i = 1; i < path.length; i++) {
@@ -140,7 +161,9 @@ function passages(points, first) {
     for (const [lat, fr, en] of LINES) {
       if ((a.lat - lat) * (b.lat - lat) >= 0) continue;
       // The line was crossed between two signals, sometimes days apart.
-      const f = (lat - a.lat) / (b.lat - a.lat), guessed = b.t - a.t > 12 * 3600;
+      const way = wayBetween(a, b), k = way.findIndex((p, n) => n && (way[n - 1].lat - lat) * (p.lat - lat) <= 0);
+      const before = way[k - 1], part = (lat - before.lat) / (way[k].lat - before.lat);
+      const f = (lengthNm(way.slice(0, k)) + distanceNm(before, way[k]) * part) / lengthNm(way), guessed = b.t - a.t > 12 * 3600;
       const heading = b.lat > a.lat ? tr('Cap au nord', 'Heading north') : tr('Cap au sud', 'Heading south');
       events.push({ index: first + i - 1 + f, t: a.t + (b.t - a.t) * f, title: tr(`Franchit ${fr}`, `Crosses ${en}`), detail: heading + (guessed ? tr(', date estimée', ', estimated date') : '') });
     }

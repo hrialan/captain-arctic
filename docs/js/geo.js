@@ -169,9 +169,3 @@ export function voyageStart(points) {
   for (let i = points.length - 1; i > 0; i--) if (isStill(points[i])) return i;
   return 0;
 }
-
-export function sailedNm(points) {
-  let d = 0;
-  for (let i = 1; i < points.length; i++) d += distanceNm(points[i - 1], points[i]);
-  return d;
-}

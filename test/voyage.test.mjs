@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { distanceNm } from '../docs/js/geo.js';
 import { setLang } from '../docs/js/i18n.js';
-import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, leftPort, logbook, parseEta, partOf } from '../docs/js/voyage.js';
+import { beaufort, chainPoint, depthBand, estimate, inPolygon, journey, leftPort, logbook, parseEta, partOf, sailedNm, wayBetween } from '../docs/js/voyage.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../docs/data/${f}`, import.meta.url)));
 const T = Date.parse('2026-12-25T02:20:00Z') / 1000;
@@ -91,6 +91,19 @@ test('logbook: a short call is an arrival, then a departure; a line crossed in s
   const log = logbook([p(0, -20.148, 57.488, 0), p(10, -21, 55, 9), p(110, -29.7, 31.3, 7), p(112, -29.87, 31.05, 0), p(120, -30.2, 31.1, 7)]);
   assert.deepEqual(log.map((e) => e.title), ['Quitte Durban', 'Arrive à Durban', 'Franchit le tropique du Capricorne', 'Passe près de La Réunion', 'Quitte Port-Louis']);
   const line = log[2];
-  assert.ok(line.t > T + 30 * 3600 && line.t < T + 50 * 3600);
+  assert.ok(line.t > T + 20 * 3600 && line.t < T + 50 * 3600);
   assert.match(line.detail, /date estimée/);
+});
+
+test('after a long silence, the route goes round Madagascar', () => {
+  const a = { t: T, lat: -20.916, lon: 54.796, sog: 9.6, cog: 235 }, b = { t: T + 6 * 86400, lat: -29.78, lon: 31.364, sog: 6.8, cog: 255 };
+  const land = read('land-50m.json').features;
+  for (const way of [wayBetween(a, b), wayBetween({ ...b, t: T }, { ...a, t: T + 6 * 86400 })]) {
+    for (let f = 0; f <= 1; f += 0.01) {
+      const p = partOf(way, f).path.at(-1);
+      assert.ok(!land.some((g) => inPolygon(p, g.geometry.coordinates)), `on land at ${p.lat}, ${p.lon}`);
+    }
+  }
+  assert.ok(sailedNm([a, b]) > distanceNm(a, b) + 5);
+  assert.equal(wayBetween(a, { ...b, t: T + 600 }).length, 2);
 });

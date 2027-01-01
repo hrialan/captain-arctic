@@ -6,9 +6,9 @@ import { getLang, locale, placeName, setLang, tr } from './i18n.js';
 import { $, DAY_TIME, date, el, nf, svgEl } from './dom.js';
 import {
   ago, compassShort, distanceNm, findPort, formatPosition, isStill, lightAt, nightShade,
-  pointOfSail, sailedNm, sunAltitude, voyageStart, windFrom, sunEvents,
+  pointOfSail, sunAltitude, voyageStart, windFrom, sunEvents,
 } from './geo.js';
-import { beaufort, chainBetween, depthBand, estimate, journey, leftPort, logbook, parseEta, partOf } from './voyage.js';
+import { beaufort, chainBetween, depthBand, estimate, journey, leftPort, logbook, parseEta, partOf, sailedNm, SILENCE_S, wayBetween } from './voyage.js';
 import { atHour, fetchForecast, fetchWindGrid, TROMSO } from './forecast.js';
 import { endIntro, globeZoom, introFound, introWanted, playIntro } from './intro.js';
 import { collectionStatus } from './status.js';
@@ -18,7 +18,6 @@ import { WindLayer } from './wind.js';
 const TRACK_URL = 'https://raw.githubusercontent.com/hrialan/captain-arctic/data/track.json';
 const WEATHER_URL = TRACK_URL.replace('track', 'weather');
 const FIRST_TRIP = ['2027-03-02', 'Tromsø']; // first departure of the published calendar
-const SILENCE_S = 3 * 3600; // beyond this gap, the route between two points is a guess
 const now = () => Date.now() / 1000;
 const isNum = (v) => typeof v === 'number';
 const small = matchMedia('(max-width: 860px)');
@@ -357,14 +356,16 @@ const collection = (features) => ({ type: 'FeatureCollection', features });
 const lngLat = (p) => [p.lon, p.lat];
 
 // Consecutive points joined by a solid line when the ship was followed, a dashed one across silences.
-function routeGeoJson(list) {
+// `tip` is the part already sailed of the way to the next point.
+function routeGeoJson(list, tip) {
   const features = [];
-  for (let i = 1; i < list.length; i++) {
-    const gap = list[i].t - list[i - 1].t > SILENCE_S;
+  const add = (path, gap) => {
     const prev = features.at(-1);
-    if (prev?.properties.gap === gap) prev.geometry.coordinates.push(lngLat(list[i]));
-    else features.push(line([lngLat(list[i - 1]), lngLat(list[i])], { gap }));
-  }
+    if (prev?.properties.gap === gap) prev.geometry.coordinates.push(...path.slice(1).map(lngLat));
+    else features.push(line(path.map(lngLat), { gap }));
+  };
+  for (let i = 1; i < list.length; i++) add(wayBetween(list[i - 1], list[i]), list[i].t - list[i - 1].t > SILENCE_S);
+  if (tip) add(tip.path, tip.gap);
   return collection(features);
 }
 
@@ -625,9 +626,10 @@ function showAt(index) {
   const { points, guess } = state, final = points.length - 1;
   const i = Math.max(0, Math.min(Math.floor(index), final));
   const a = points[i], b = points[Math.min(i + 1, final)], f = index >= final ? 0 : index - i;
-  let p = { t: a.t + (b.t - a.t) * f, lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f }, cog = a.cog;
-  const tip = f > 0 ? [{ ...p, t: b.t - a.t > SILENCE_S ? a.t + SILENCE_S + 1 : p.t }] : [];
-  map.getSource('route')?.setData(routeGeoJson([...points.slice(0, i + 1), ...tip]));
+  const sailed = partOf(wayBetween(a, b), f), silent = f > 0 && b.t - a.t > SILENCE_S;
+  const { lat, lon } = f > 0 ? sailed.path.at(-1) : a;
+  let p = { t: a.t + (b.t - a.t) * f, lat, lon }, cog = silent ? sailed.cog : a.cog;
+  map.getSource('route')?.setData(routeGeoJson(points.slice(0, i + 1), f > 0 && { path: sailed.path, gap: silent }));
   vessel.setLngLat(lngLat(p)).setRotation(cog ?? 0);
 
   // Past the last signal, the ship follows the dotted line; a dot stays where it was last heard.
@@ -650,7 +652,7 @@ function showAt(index) {
   logo.setLngLat(lngLat(p));
   face(cog);
   const speed = a.sog === null ? '' : a.sog < 0.5 ? tr('à l’arrêt', 'stopped') : knots(a.sog, 1);
-  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', guessed ? tr('estimation', 'estimate') : speed));
+  $('when').replaceChildren(date(p.t, DAY_TIME), el('small', guessed || silent ? tr('estimation', 'estimate') : speed));
   return p;
 }
 
